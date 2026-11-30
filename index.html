@@ -506,14 +506,13 @@ function send(){
 /* sheet */
 function openSheet(){closeKb();app.classList.add('sheetopen','dim');$('list').scrollTop=0}
 function closeSheet(){app.classList.remove('sheetopen','dim');$('sheet').style.transform=''}
-let chipPointerAt=0;
 function openModelPicker(e){
  if(e){e.preventDefault();e.stopPropagation()}
  if(app.classList.contains('sheetopen'))return;
  openSheet();
 }
-$('chip').addEventListener('pointerup',e=>{chipPointerAt=Date.now();openModelPicker(e)});
-$('chip').addEventListener('click',e=>{if(Date.now()-chipPointerAt<700){e.preventDefault();e.stopPropagation();return}openModelPicker(e)});
+/* Use click only: pointerup can retarget to the chip after iOS keyboard/layout shifts. */
+$('chip').addEventListener('click',openModelPicker);
 $('shX').onclick=closeSheet;$('scrim').onclick=closeSheet;
 let y0=null;const sh=$('sheet');
 $('shH').addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;y0=e.clientY;sh.classList.add('drag');$('shH').setPointerCapture(e.pointerId)});
