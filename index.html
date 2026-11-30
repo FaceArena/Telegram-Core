@@ -475,7 +475,9 @@ const vv=window.visualViewport;
 inp.addEventListener('blur',()=>{if(document.activeElement!==inp)app.classList.remove('kbopen')});
 let raf=0;function sync(){if(!vv||raf)return;raf=requestAnimationFrame(()=>{raf=0;app.style.bottom='auto';app.style.height=vv.height+'px';app.style.top=vv.offsetTop+'px'})}
 if(vv){vv.addEventListener('resize',sync);vv.addEventListener('scroll',sync)}
-$('pill').onclick=openKb;$('card').onclick=e=>{if(!e.target.closest('.chip,.plus,.mi,.snd'))openKb()};
+/* Input activation is owned by the native input focus event. Do not delegate
+   clicks from the whole card: only the explicit model chip may open the picker.
+   The collapsed pill is opened on pointerdown above, before iOS changes layout. */
 $('chat').addEventListener('pointerdown',e=>{if(app.classList.contains('kbopen')&&!e.target.closest('#kb,#card,#bar,.sheet'))closeKb()});
 
 /* send */
