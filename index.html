@@ -420,7 +420,7 @@ button:focus-visible{outline:2px solid #3a7bff;outline-offset:-2px}
 <script>
 const $=id=>document.getElementById(id),app=$('app');
 const MODELS=[
- ['TelegramCore',[['Core Max','Наша собственная основная модель']]],
+ ['TelegramCore',[['Core Max','Наша основная модель'],['Core Free','Бесплатная версия TelegramCore']]],
  ['Бесплатные модели',[
   ['GPT-5.6 Luna','OpenAI · бесплатная модель ChatGPT'],
   ['Gemini Flash-Lite','Google · бесплатная модель Gemini']
@@ -429,6 +429,7 @@ const MODELS=[
 function icon(n,small=false){
  const z=small?18:28;
  if(n==='Core Max')return '<i class="lg" style="width:'+z+'px;height:'+z+'px"></i>';
+ if(n==='Core Free')return '<i class="lg core-free-logo" style="width:'+z+'px;height:'+z+'px;filter:url(#logo-cutout) sepia(1) saturate(2.8) hue-rotate(350deg) brightness(1.08);mix-blend-mode:normal"></i>';
  if(n.startsWith('GPT-'))return '<img class="brand-model-logo" alt="ChatGPT" src="https://upload.wikimedia.org/wikipedia/commons/e/ef/ChatGPT-Logo.svg" style="width:'+z+'px;height:'+z+'px;object-fit:contain;filter:brightness(0) invert(1)">';
  if(n.startsWith('Gemini'))return '<img class="brand-model-logo" alt="Google Gemini" src="https://cdn.simpleicons.org/googlegemini/8E75B2" style="width:'+z+'px;height:'+z+'px;object-fit:contain">';
  return '<i class="lg" style="width:'+z+'px;height:'+z+'px"></i>';
