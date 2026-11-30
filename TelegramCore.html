@@ -537,10 +537,20 @@ $('pill').addEventListener('pointerdown',e=>{
  openKb();
 });
 const modelChip=$('chip');
-modelChip.addEventListener('click',e=>{
+/* iOS Safari may drop/retarget the synthesized click after the native
+   keyboard changes the visual viewport. Open on the chip's real pointerdown;
+   retain click only for keyboard/assistive activation (detail === 0). */
+modelChip.addEventListener('pointerdown',e=>{
+ if(e.isPrimary===false)return;
  e.preventDefault();
  e.stopPropagation();
- openModelPicker();
+ openModelPicker(e);
+});
+modelChip.addEventListener('click',e=>{
+ if(e.detail!==0)return;
+ e.preventDefault();
+ e.stopPropagation();
+ openModelPicker(e);
 });
 $('shX').onclick=closeSheet;$('scrim').onclick=closeSheet;
 let y0=null;const sh=$('sheet');
