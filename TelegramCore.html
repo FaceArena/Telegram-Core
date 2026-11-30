@@ -420,14 +420,16 @@ button:focus-visible{outline:2px solid #3a7bff;outline-offset:-2px}
 <script>
 const $=id=>document.getElementById(id),app=$('app');
 const MODELS=[
- ['TelegramCore',[['Core Mini','Fastest and most cost-efficient model'],['Core Pro','Superior performance for most assignments'],['Core Max','Maximum intelligence for complex work'],['Core Max Fast','Maximum intelligence with 2.5x faster output speed']]],
- ['Top picks',[['GPT-6.2 Astra','GPT-6.2 Astra is OpenAI’s frontier reasoning model for coding and professional work.'],['GPT-6.2 Sol','GPT-6.2 Sol is OpenAI’s reasoning model for text, images, and tool use.'],['Claude Fable 5.2','Claude Fable 5.2 supports agentic coding, knowledge work, and research.'],['Claude Opus 5.5','Claude Opus 5.5 is a step-change improvement over Opus 5 for agentic work.'],['Gemini 4 Neon','Gemini 4 Neon is Google’s fast multimodal reasoning model for coding.'],['Kimi K3.1 Pro','Kimi K3.1 Pro is a frontier model from Moonshot AI for complex reasoning, coding and agents.'],['GLM 5.3 Flash','GLM-5.3-Flash is Z.ai’s native multimodal coding model, featuring fast output.'],['Grok 4.7','Grok 4.7 is SpaceXAI’s advanced AI model for coding and professional knowledge work.']]],
- ['Claude',[['Claude Fable 5.2','Claude Fable 5.2 supports agentic coding, knowledge work, and research.'],['Claude Opus 5.5','Claude Opus 5.5 is a step-change improvement over Opus 5 for agentic work.'],['Claude Sonnet 5.5','Claude Sonnet 5.5 is a step-change improvement over Sonnet 5 for well-rounded work.'],['Claude Haiku 5.5','Claude Haiku 5.5 brings adaptive reasoning to Anthropic’s low-cost Haiku line.']]],
- ['Gemini',[['Gemini 4 Neon','Gemini 4 Neon is Google’s fast multimodal reasoning model for coding.']]]
+ ['TelegramCore',[['Core Max','Наша основная модель TelegramCore']]],
+ ['Бесплатные модели',[
+  ['Core Free','Бесплатная версия TelegramCore'],
+  ['ChatGPT Free','Бесплатная модель ChatGPT от OpenAI'],
+  ['Gemini Free','Бесплатная модель Gemini от Google']
+ ]]
 ];
 function icon(n){
  if(n.startsWith('Core'))return '<i class="lg" style="width:28px;height:28px"></i>';
- if(n.startsWith('GPT'))return '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.5"><circle cx="12" cy="12" r="10.2" stroke="#fff"/><path d="M12 6.5a3.4 3.4 0 0 1 2.9 1.6M17 9.6a3.4 3.4 0 0 1 0 3.2M15.4 16.2a3.4 3.4 0 0 1-3.4 1.3M8.7 16.7a3.4 3.4 0 0 1-2.4-2.6M7 11.6a3.4 3.4 0 0 1 1.5-3.9"/></svg>';
+ if(n.startsWith('ChatGPT'))return '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.5"><circle cx="12" cy="12" r="10.2" stroke="#fff"/><path d="M12 6.5a3.4 3.4 0 0 1 2.9 1.6M17 9.6a3.4 3.4 0 0 1 0 3.2M15.4 16.2a3.4 3.4 0 0 1-3.4 1.3M8.7 16.7a3.4 3.4 0 0 1-2.4-2.6M7 11.6a3.4 3.4 0 0 1 1.5-3.9"/></svg>';
  if(n.startsWith('Claude'))return '<span style="color:#e8744f;font-size:26px">✺</span>';
  if(n.startsWith('Gemini'))return '<span style="font-size:26px;background:conic-gradient(#4285f4,#ea4335,#fbbc04,#34a853,#4285f4);-webkit-background-clip:text;background-clip:text;color:transparent">✦</span>';
  if(n.startsWith('Kimi'))return '<b style="font-size:22px;color:#fff">K</b>';
@@ -545,7 +547,8 @@ try{
   logs=Array.isArray(j.logs)?j.logs.filter(l=>l&&typeof l.x==='string'&&Number.isFinite(Number(l.t))):[];
  }
 }catch(_){try{localStorage.removeItem('tc')}catch(__){}}
-cur=S.model||cur;$('chipTx').textContent=cur;
+const availableModels=MODELS.flatMap(g=>g[1]).map(m=>m[0]);
+cur=availableModels.includes(S.model)?S.model:'Core Max';S.model=cur;$('chipTx').textContent=cur;
 function save(){S.model=cur;try{localStorage.setItem('tc',JSON.stringify({S,accs:accs.map(a=>({...a,apiHash:''})),ai,chats,logs}))}catch(_){}}
 const acc=()=>accs[ai];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
