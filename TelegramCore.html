@@ -31,7 +31,7 @@ svg{display:block}
 .circ{width:44px;height:44px;border-radius:50%;background:var(--btn);display:grid;place-items:center;flex:none;transition:transform .15s}
 .circ:active{transform:scale(.9)}
 .top{position:absolute;left:14px;right:14px;top:calc(env(safe-area-inset-top,0px) + 10px);display:flex;justify-content:space-between;transition:opacity .25s}
-.lg{display:inline-block;flex:none;background:var(--logo) center/contain no-repeat}
+.lg{display:inline-block;flex:none;background:var(--logo) center/contain no-repeat;mix-blend-mode:screen}
 .logo{position:absolute;left:50%;top:44%;width:200px;margin:-90px 0 0 -100px;display:flex;flex-direction:column;align-items:center;gap:10px;transition:transform var(--t) var(--ease);will-change:transform}
 .logo .lg{width:128px;height:128px;filter:drop-shadow(0 0 26px rgba(56,130,255,.35));mix-blend-mode:screen}
 .logo h1{font-size:24px;font-weight:700;letter-spacing:-.3px;background:linear-gradient(#6fd0ff,#3a7bff);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -145,7 +145,7 @@ svg{display:block}
 .comp{bottom:calc(env(safe-area-inset-bottom,0px) + 12px)}
 .msgs{bottom:calc(env(safe-area-inset-bottom,0px) + 130px)}
 .m.a{position:relative;align-self:flex-start;margin-left:34px;background:#1b1b1d;border-radius:18px 18px 18px 4px}
-.m.a::before{content:"";position:absolute;left:-34px;top:2px;width:26px;height:26px;background:var(--logo) center/contain no-repeat;filter:invert(1);mix-blend-mode:screen;transform-origin:50% 50%;animation:aiLogoFloat 2.4s ease-in-out infinite}
+.m.a::before{content:"";position:absolute;left:-34px;top:2px;width:26px;height:26px;background:var(--logo) center/contain no-repeat;mix-blend-mode:screen;transform-origin:50% 50%;animation:aiLogoFloat 2.4s ease-in-out infinite}
 @keyframes aiLogoFloat{0%,100%{transform:translateY(0) rotate(0) scale(1);opacity:.86}50%{transform:translateY(-3px) rotate(7deg) scale(1.06);opacity:1}}
 .dots{display:inline-flex;gap:4px;padding:5px 0}
 .dots i{width:7px;height:7px;border-radius:50%;background:#8e8e93;animation:dt 1s infinite}
