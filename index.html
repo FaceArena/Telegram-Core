@@ -309,9 +309,6 @@ button:focus-visible{outline:2px solid #3a7bff;outline-offset:-2px}
 #ssl .set-card .sgw{padding:13px}
 #ssl .set-profile{margin-bottom:14px}
 #ssl .set-profile .gp{background:#19191b;border:1px solid rgba(255,255,255,.045);border-radius:17px;margin:0}
-#ssl .set-danger{margin-top:15px}
-#ssl .set-danger .set-heading{color:#77777d}
-#ssl .set-danger .r{min-height:52px}
 #ssl .set-card .r.red b{color:#ff5b55}
 #ssl .telegram-connect{width:100%;min-height:50px;display:flex;align-items:center;justify-content:center;gap:11px;padding:0 18px;border:1px solid rgba(74,139,226,.22);border-radius:14px;background:linear-gradient(180deg,#153b68 0%,#102e52 100%);color:#f5f8ff;font-size:15px;font-weight:600;letter-spacing:.01em;box-shadow:inset 0 1px 0 rgba(255,255,255,.07);transition:filter .18s,transform .18s}
 #ssl .telegram-connect:active{transform:scale(.985);filter:brightness(1.12)}
@@ -636,7 +633,7 @@ function sch(){const opt=(l,k,list)=>({l,v:S[k],f:()=>pick(l,list,S[k],x=>{S[k]=
   opt('Тон ответов','tone',['Нейтральный','Дружелюбный','Деловой','Кратко']),
   opt('Язык ответов','lang',['Русский','English','Как у собеседника']),
   {l:'Инструкции для AI',v:S.style?'заданы':'нет',f:()=>ask('Инструкции для AI',S.style,x=>{S.style=x;addLog('Изменены инструкции для AI');commit()},1)},
-  {l:'Помечать сообщения ИИ',sw:'sign'}]],
+  {l:'Помечать сообщения AI',sw:'sign'}]],
  ['Приложение',appRows],
  ['Данные',[
   {l:'Экспорт данных',f:exp},
@@ -652,8 +649,7 @@ function renderSet(){
   const rows=g[1].map((r,ri)=>{
    return `<button class="r${r.red?' red':''}" data-g="${gi}" data-r="${ri}"><b>${r.l}</b>${r.sw?`<i class="sw${gs(r.sw)?' on':''}"></i>`:r.v!==undefined?`<em>${esc(r.v)}</em>${CH}`:''}</button>`
   }).join('');
-  const danger=g[0]==='';
-  return `<section class="set-section${danger?' set-danger':''}"${g[2]?` data-gid="${g[2]}"`:''}><div class="set-heading">${title}</div><div class="gp set-card">${rows}</div></section>`
+  return `<section class="set-section"${g[2]?` data-gid="${g[2]}"`:''}><div class="set-heading">${title}</div><div class="gp set-card">${rows}</div></section>`
  }).join('')+'<p class="ver">ВЕРСИЯ 1.1.0</p>';
 }
 $('ssl').onclick=e=>{
@@ -673,7 +669,6 @@ $('ssl').onclick=e=>{
   const v=gs(r.sw)?0:1;
   if(r.sw!=='log'&&r.sw!=='haptic')addLog((v?'Включено: ':'Выключено: ')+r.l);
   ss(r.sw,v);b.querySelector('.sw').classList.toggle('on',!!v);save();updMenu();
-  if(r.sw==='notif'&&v&&window.Notification&&Notification.permission==='default')Notification.requestPermission();
   return}
  if(r.f)r.f()};
 const closeSS=()=>document.querySelectorAll('.ss').forEach(e=>e.classList.remove('on'));
@@ -688,7 +683,7 @@ $('ssX').onclick=closeSS;
 $('nav').onclick=e=>{const b=e.target.closest('.mnb');if(!b)return;hap();const g=b.dataset.go;
  if(g==='new')createNewChat();else if(g==='log'){renderLog();$('lg').classList.add('on')}else openSet(g)};
 function renderLog(){
- $('lgl').innerHTML=logs.length?'<div class="gp">'+logs.map(l=>`<div class="lr"><b>${esc(l.x)}</b><em>${ago(l.t)}</em></div>`).join('')+'</div>':'<p class="empl">Здесь появятся действия ИИ и изменения настроек.</p>';
+ $('lgl').innerHTML=logs.length?'<div class="gp">'+logs.map(l=>`<div class="lr"><b>${esc(l.x)}</b><em>${ago(l.t)}</em></div>`).join('')+'</div>':'<p class="empl">Здесь появятся действия AI и изменения настроек.</p>';
  updMenu();
 }
 $('lgX').onclick=()=>$('lg').classList.remove('on');
