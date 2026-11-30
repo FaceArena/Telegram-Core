@@ -23,8 +23,10 @@ svg{display:block}
 #chat.out{transform:translateX(-16%);opacity:0;pointer-events:none}
 #prev{transform:translateX(24%);opacity:0;pointer-events:none}
 #prev.in{transform:none;opacity:1;pointer-events:auto}
-#chat .msgs,#chat .comp{transition:opacity .2s ease,transform .28s var(--ease)}
-#chat.chat-switching .msgs,#chat.chat-switching .comp{opacity:0;transform:translateY(9px);pointer-events:none}
+#chat .msgs{transition:opacity .2s ease,transform .28s var(--ease)}
+#chat .comp{transition:opacity .38s ease,transform .42s cubic-bezier(.22,1,.36,1)}
+#chat.chat-switching .msgs{opacity:0;transform:translateY(9px);pointer-events:none}
+#chat.chat-switching .comp{opacity:0;transform:translateY(18px);pointer-events:none}
 .chip .lg{width:18px!important;height:18px!important;min-width:18px;aspect-ratio:1;display:inline-block;flex:0 0 18px;background-image:var(--logo)!important;background-position:center!important;background-size:contain!important;background-repeat:no-repeat!important;transform:none!important;animation:none!important;filter:none!important;border-radius:0;opacity:1}
 .circ{width:44px;height:44px;border-radius:50%;background:var(--btn);display:grid;place-items:center;flex:none;transition:transform .15s}
 .circ:active{transform:scale(.9)}
