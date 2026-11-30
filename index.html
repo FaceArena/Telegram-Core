@@ -27,7 +27,7 @@ svg{display:block}
 #chat .comp{transition:opacity .2s ease}
 #chat.chat-switching .msgs{opacity:0;transform:translateY(9px);pointer-events:none}
 #chat.chat-switching .comp{opacity:0;pointer-events:none}
-.chip .lg,.ic .lg{mix-blend-mode:screen!important}.chip .lg{width:18px!important;height:18px!important;min-width:18px;aspect-ratio:1;display:inline-block;flex:0 0 18px;background-image:var(--logo)!important;background-position:center!important;background-size:contain!important;background-repeat:no-repeat!important;transform:none!important;animation:none!important;filter:none!important;border-radius:0;opacity:1}
+.chip .lg{width:18px!important;height:18px!important;min-width:18px;aspect-ratio:1;display:inline-block;flex:0 0 18px;background-image:var(--logo)!important;background-position:center!important;background-size:contain!important;background-repeat:no-repeat!important;transform:none!important;animation:none!important;filter:url(#logo-cutout)!important;mix-blend-mode:normal!important;border-radius:0;opacity:1}
 .circ{width:44px;height:44px;border-radius:50%;background:var(--btn);display:grid;place-items:center;flex:none;transition:transform .15s}
 .circ:active{transform:scale(.9)}
 .top{position:absolute;left:14px;right:14px;top:calc(env(safe-area-inset-top,0px) + 10px);display:flex;justify-content:space-between;transition:opacity .25s}
@@ -319,6 +319,7 @@ button:focus-visible{outline:2px solid #3a7bff;outline-offset:-2px}
 </style>
 </head>
 <body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute;overflow:hidden"><filter id="logo-cutout" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0.2126 0.7152 0.0722 0 0"/></filter></svg>
 <div class="app" id="app">
 
 <section class="view" id="chat">
