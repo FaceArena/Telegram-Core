@@ -269,6 +269,13 @@ button:focus-visible{outline:2px solid #3a7bff;outline-offset:-2px}
 .drawer.open #convs{animation:dIn .45s var(--ease) .33s both}
 
 /* ===== settings: mode switch, locked rows, log ===== */
+.settings-search{flex:none;margin:8px 16px 10px}
+#ssl{padding-top:2px}
+.set-hint{color:#8e8e93;font-size:12.5px;line-height:1.4;padding:0 16px 10px}
+.empty-settings{color:#8e8e93;text-align:center;padding:38px 24px;font-size:14px;line-height:1.45}
+.grp{scroll-margin-top:10px}
+.r.dis{opacity:.4;cursor:not-allowed}
+
 .r.dis{opacity:.4}
 .sgw{padding:12px}
 .seg{position:relative;display:grid;grid-template-columns:repeat(3,1fr);background:#0b0b0c;border-radius:14px;padding:3px}
@@ -379,8 +386,8 @@ button:focus-visible{outline:2px solid #3a7bff;outline-offset:-2px}
 </aside>
 <div class="ss" id="ss">
   <div class="sh-h"><button class="circ" id="ssX" aria-label="Закрыть"><svg width="20" height="20" viewBox="0 0 20 20" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M4 4l12 12M16 4 4 16"/></svg></button><b>Настройки</b><i style="width:44px"></i></div>
-  <div class="list" id="ssl"></div>
-  <label class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input id="sq" placeholder="Поиск настроек" autocomplete="off"></label>
+  <label class="search settings-search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input id="sq" placeholder="Поиск настроек" autocomplete="off" aria-label="Поиск по настройкам"></label>
+  <div class="list" id="ssl" aria-live="polite"></div>
 </div>
 <div class="ss" id="lg">
   <div class="sh-h"><button class="circ" id="lgX" aria-label="Закрыть"><svg width="20" height="20" viewBox="0 0 20 20" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M4 4l12 12M16 4 4 16"/></svg></button><b>Журнал действий</b><button class="circ" id="lgClr" aria-label="Очистить журнал"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12h10l1-12M9 7V4h6v3"/></svg></button></div>
@@ -632,13 +639,17 @@ function renderSet(){
    const pk=r.sw&&r.sw.startsWith('perm.')?r.sw.slice(5):'',lk=(pk&&lockd(pk))||(r.sw==='auto'&&lockd('auto'));
    return `<button class="r${r.red?' red':''}${lk?' dis':''}" data-g="${gi}" data-r="${ri}"${pk?` data-pk="${pk}"`:''}><b>${r.l}</b>${r.sw?`<i class="sw${gs(r.sw)&&!lk?' on':''}"></i>`:r.v!==undefined?`<em>${esc(r.v)}</em>${CH}`:''}</button>`}).join('')+'</div>'
  }).join('')+(q?'':'<p class="ver">ВЕРСИЯ 1.1.0</p>');
+ if(q&&!$('ssl').children.length)$('ssl').innerHTML='<p class="empty-settings">Ничего не найдено.<br>Попробуйте другое название настройки.</p>';
 }
 function setMode(m){
- if(S.mode===m)return;hap();S.mode=m;if(m==='read'&&S.auto){S.auto=0;addLog('Авто-ответ отключён в режиме чтения')}addLog('Режим ИИ: '+MODES.find(x=>x[0]===m)[1]);
+ if(!MODES.some(x=>x[0]===m)||S.mode===m)return;
+ hap();S.mode=m;
+ if(m==='read'&&S.auto){S.auto=0;addLog('Авто-ответ отключён в режиме чтения')}
+ addLog('Режим ИИ: '+MODES.find(x=>x[0]===m)[1]);
  const sg=$('seg');if(sg){sg.dataset.m=m;sg.style.setProperty('--i',MODES.findIndex(x=>x[0]===m));sg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.sm===m))}
  const d=$('sgd');if(d){d.classList.add('sw2');setTimeout(()=>{d.textContent=MD[m];d.classList.remove('sw2')},120)}
  document.querySelectorAll('#ssl [data-pk]').forEach(el=>{const k=el.dataset.pk,lk=lockd(k);el.classList.toggle('dis',lk);el.querySelector('.sw').classList.toggle('on',!!S.perm[k]&&!lk)});
- save();updMenu();
+ save();updMenu();renderSet();
 }
 $('ssl').onclick=e=>{
  const sb=e.target.closest('[data-sm]');if(sb){setMode(sb.dataset.sm);return}
@@ -647,9 +658,11 @@ $('ssl').onclick=e=>{
  const r=SC[b.dataset.g][1][b.dataset.r];
  if(r.sw){
   if(b.classList.contains('dis')){toast('В режиме «Чтение» это отключено');return}
+  if(r.sw==='auto'&&S.mode==='read'){toast('Сначала переключите режим ИИ');return}
   const v=gs(r.sw)?0:1;
   if(r.sw!=='log'&&r.sw!=='notif'&&r.sw!=='haptic')addLog((v?'Включено: ':'Выключено: ')+r.l);
   ss(r.sw,v);b.querySelector('.sw').classList.toggle('on',!!v);save();updMenu();
+  if(r.sw==='auto')renderSet();
   if(r.sw==='notif'&&v&&window.Notification&&Notification.permission==='default')Notification.requestPermission();
   return}
  if(r.f)r.f()};
