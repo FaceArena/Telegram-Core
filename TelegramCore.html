@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
@@ -416,7 +416,7 @@ function render(f=''){
  $('models').innerHTML=h;
 }
 render();
-$('models').onclick=e=>{const i=e.target.closest('.inf');if(i){e.stopPropagation();toast(desc(i.dataset.info));return}const b=e.target.closest('.it');if(!b)return;cur=b.dataset.m;$('chipTx').textContent=cur;render($('q').value);setTimeout(closeSheet,140)};
+$('models').onclick=e=>{const i=e.target.closest('.inf');if(i){e.stopPropagation();toast(desc(i.dataset.info));return}const b=e.target.closest('.it');if(!b)return;cur=b.dataset.m;$('chipTx').textContent=cur;save();render($('q').value);setTimeout(closeSheet,140)};
 $('q').oninput=e=>render(e.target.value);
 $('px').onclick=()=>{const p=$('promo');p.style.transition='opacity .25s';p.style.opacity=0;setTimeout(()=>p.style.display='none',250)};
 
@@ -508,9 +508,22 @@ function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clear
 const DEF={perm:{read:1,send:0,del:0,groups:0,contacts:0,media:1},mode:'confirm',on:1,confDel:1,quiet:'Выкл',auto:0,autoDm:1,autoTx:'',secret:1,limit:'30 в час',skip:'',log:1,tone:'Нейтральный',lang:'Русский',style:'',sign:0,notif:1,haptic:1,model:'Core Max'};
 const newAcc=n=>({id:Date.now()+Math.random(),name:n,phone:'',apiId:'',apiHash:''});
 let S=JSON.parse(JSON.stringify(DEF)),accs=[newAcc('Мой аккаунт')],ai=0,chats=[],curId=null,logs=[];
-try{const j=JSON.parse(localStorage.getItem('tc')||'null');if(j){S=Object.assign(S,j.S);S.perm=Object.assign({},DEF.perm,(j.S||{}).perm);if(j.accs&&j.accs.length)accs=j.accs;ai=Math.min(j.ai||0,accs.length-1);chats=j.chats||[];logs=j.logs||[];if(j.S&&j.S.mode===undefined&&j.S.ask===0)S.mode='auto'}}catch(_){}
+try{
+ const j=JSON.parse(localStorage.getItem('tc')||'null');
+ if(j&&typeof j==='object'){
+  if(j.S&&typeof j.S==='object'){S=Object.assign({},DEF,j.S);S.perm=Object.assign({},DEF.perm,j.S.perm||{});}
+  if(Array.isArray(j.accs)&&j.accs.length){
+   accs=j.accs.filter(a=>a&&typeof a==='object').map(a=>({...newAcc(String(a.name||'Аккаунт')), ...a, name:String(a.name||'Аккаунт'),apiHash:''}));
+   if(!accs.length)accs=[newAcc('Мой аккаунт')];
+  }
+  ai=Math.max(0,Math.min(Number.isInteger(j.ai)?j.ai:0,accs.length-1));
+  chats=Array.isArray(j.chats)?j.chats.filter(c=>c&&Array.isArray(c.m)&&typeof c.t==='string'&&Number.isFinite(Number(c.id))):[];
+  logs=Array.isArray(j.logs)?j.logs.filter(l=>l&&typeof l.x==='string'&&Number.isFinite(Number(l.t))):[];
+  if(j.S&&j.S.mode===undefined&&j.S.ask===0)S.mode='auto';
+ }
+}catch(_){try{localStorage.removeItem('tc')}catch(__){}}
 cur=S.model||cur;$('chipTx').textContent=cur;
-function save(){S.model=cur;try{localStorage.setItem('tc',JSON.stringify({S,accs,ai,chats,logs}))}catch(_){}}
+function save(){S.model=cur;try{localStorage.setItem('tc',JSON.stringify({S,accs:accs.map(a=>({...a,apiHash:''})),ai,chats,logs}))}catch(_){}}
 const acc=()=>accs[ai];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const hap=()=>{if(S.haptic&&navigator.vibrate)navigator.vibrate(8)};
@@ -563,16 +576,16 @@ function pick(t,opts,c,cb){dialog(`<h4>${t}</h4>`+opts.map(o=>`<button class="po
 function ask(t,v,cb,area){dialog(`<h4>${t}</h4><${area?'textarea':'input'} class="di2" autocomplete="off"></${area?'textarea':'input'}><button class="sv">Сохранить</button>`,el=>{const i=el.querySelector('.di2');i.value=v||'';setTimeout(()=>i.focus(),280);el.querySelector('.sv').onclick=()=>{cb(i.value.trim());closeDlg()}})}
 
 /* ===== settings ===== */
-function exp(){const o={settings:S,accounts:accs.map(a=>({name:a.name,phone:a.phone,apiId:a.apiId})),chats,logs};const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o,null,1)],{type:'application/json'}));a.download='telegramcore-export.json';a.click()}
+function exp(){const o={settings:S,accounts:accs.map(a=>({name:a.name,phone:a.phone,apiId:a.apiId})),chats,logs};const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o,null,1)],{type:'application/json'}));a.download='telegramcore-export.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 const MODES=[['read','Чтение'],['confirm','Подтверждение'],['auto','Авто']];
 const MD={read:'ИИ только читает чаты, ничего не отправляет и не удаляет.',confirm:'ИИ предлагает действие, вы подтверждаете его одним нажатием.',auto:'ИИ действует сам в рамках разрешений и лимита.'};
-const lockd=k=>S.mode==='read'&&(k==='send'||k==='del');
+const lockd=k=>S.mode==='read'&&(['send','del','auto'].includes(k));
 function addLog(t){if(!S.log)return;logs.unshift({t:Date.now(),x:t});if(logs.length>200)logs.length=200;save();if($('lg').classList.contains('on'))renderLog();updMenu()}
 function updMenu(){
  const on=!!S.on,c=$('aiCard');if(!c)return;
  c.classList.toggle('off',!on);c.setAttribute('aria-pressed',on);$('aiSw').classList.toggle('on',on);
  $('aiT').textContent=on?'ИИ активен':'ИИ на паузе';
- $('aiS').textContent=on?'Режим: '+(MODES.find(m=>m[0]===S.mode)||MODES[1])[1]:'Все действия остановлены';
+ $('aiS').textContent=on?'Демо-режим · Telegram не подключён':'Все действия остановлены';
  const pv=Object.values(S.perm);$('permN').textContent=pv.filter(Boolean).length+' из '+pv.length;
  $('autoN').textContent=S.auto?'Вкл':'Выкл';$('logN').textContent=logs.length||'';
 }
@@ -593,7 +606,7 @@ function sch(){const a=acc(),opt=(l,k,list)=>({l,v:S[k],f:()=>pick(l,list,S[k],x
  ['Авто-ответ',[{l:'Авто-ответ',sw:'auto'},{l:'Только в личных чатах',sw:'autoDm'},
   {l:'Текст ответа',v:S.autoTx?'задан':'нет',f:()=>ask('Текст авто-ответа',S.autoTx,x=>{S.autoTx=x;addLog('Изменён текст авто-ответа');commit()},1)}],'auto'],
  ['Поведение ИИ',[
-  {l:'Модель',v:cur,f:()=>pick('Модель',MODELS[0][1].map(m=>m[0]),cur,x=>{cur=x;$('chipTx').textContent=x;commit()})},
+  {l:'Модель',v:cur,f:()=>pick('Модель',[...new Set(MODELS.flatMap(g=>g[1]).map(m=>m[0]))],cur,x=>{cur=x;$('chipTx').textContent=x;commit()})},
   opt('Тон ответов','tone',['Нейтральный','Дружелюбный','Деловой','Кратко']),
   opt('Язык ответов','lang',['Русский','English','Как у собеседника']),
   {l:'Инструкции для ИИ',v:S.style?'заданы':'нет',f:()=>ask('Как ИИ пишет от вашего имени',S.style,x=>{S.style=x;addLog('Изменены инструкции для ИИ');commit()},1)},
@@ -616,12 +629,12 @@ function renderSet(){
   return head+'<div class="gp">'+rows.map(([r,ri])=>{
    if(r.seg){const i=Math.max(0,MODES.findIndex(m=>m[0]===S.mode));
     return `<div class="sgw"><div class="seg" id="seg" data-m="${S.mode}" style="--i:${i}"><i class="th"></i>${MODES.map(m=>`<button data-sm="${m[0]}" class="${m[0]===S.mode?'on':''}">${m[1]}</button>`).join('')}</div><p class="sgd" id="sgd">${MD[S.mode]}</p></div>`}
-   const pk=r.sw&&r.sw.startsWith('perm.')?r.sw.slice(5):'',lk=pk&&lockd(pk);
+   const pk=r.sw&&r.sw.startsWith('perm.')?r.sw.slice(5):'',lk=(pk&&lockd(pk))||(r.sw==='auto'&&lockd('auto'));
    return `<button class="r${r.red?' red':''}${lk?' dis':''}" data-g="${gi}" data-r="${ri}"${pk?` data-pk="${pk}"`:''}><b>${r.l}</b>${r.sw?`<i class="sw${gs(r.sw)&&!lk?' on':''}"></i>`:r.v!==undefined?`<em>${esc(r.v)}</em>${CH}`:''}</button>`}).join('')+'</div>'
  }).join('')+(q?'':'<p class="ver">ВЕРСИЯ 1.1.0</p>');
 }
 function setMode(m){
- if(S.mode===m)return;hap();S.mode=m;addLog('Режим ИИ: '+MODES.find(x=>x[0]===m)[1]);
+ if(S.mode===m)return;hap();S.mode=m;if(m==='read'&&S.auto){S.auto=0;addLog('Авто-ответ отключён в режиме чтения')}addLog('Режим ИИ: '+MODES.find(x=>x[0]===m)[1]);
  const sg=$('seg');if(sg){sg.dataset.m=m;sg.style.setProperty('--i',MODES.findIndex(x=>x[0]===m));sg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.sm===m))}
  const d=$('sgd');if(d){d.classList.add('sw2');setTimeout(()=>{d.textContent=MD[m];d.classList.remove('sw2')},120)}
  document.querySelectorAll('#ssl [data-pk]').forEach(el=>{const k=el.dataset.pk,lk=lockd(k);el.classList.toggle('dis',lk);el.querySelector('.sw').classList.toggle('on',!!S.perm[k]&&!lk)});
