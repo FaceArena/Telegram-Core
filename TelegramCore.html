@@ -532,11 +532,19 @@ function openModelPicker(e){
 const modelChip=$('chip');
 $('pill').addEventListener('pointerdown',e=>{
  if(e.isPrimary===false)return;
+ /* The collapsed composer also contains working voice/send buttons. */
+ if(e.target.closest('.mi,.snd'))return;
  e.preventDefault();
  openKb();
 });
 modelChip.addEventListener('pointerdown',e=>{
  if(e.isPrimary===false)return;
+ /* Trust the physical hit-test, not a possibly retargeted event target. */
+ const hit=document.elementFromPoint(e.clientX,e.clientY);
+ if(hit&&!modelChip.contains(hit)){
+  if(hit.closest('#inp,#card'))openKb();
+  return;
+ }
  e.preventDefault();
  openModelPicker(e);
 });
