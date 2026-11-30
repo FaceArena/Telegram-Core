@@ -298,27 +298,27 @@ button:focus-visible{outline:2px solid #3a7bff;outline-offset:-2px}
 #ssl .set-card .r:active,#ssl .set-profile .r:active{background:rgba(255,255,255,.055)}
 @media (prefers-reduced-motion:no-preference){#ssl .set-card{transition:border-color .25s ease,box-shadow .25s ease}#ssl .set-card:active{border-color:rgba(255,255,255,.2)}}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){#ssl .set-card,#ssl .set-profile .gp{background:#202126}}
-#ssl .set-section{margin:0 0 22px;scroll-margin-top:12px}
-#ssl .set-heading{padding:0 4px;margin:0 0 9px;color:#a1a1a6;font-size:13px;font-weight:600;letter-spacing:.01em}
+#ssl .set-section{margin:0 0 13px;scroll-margin-top:10px}
+#ssl .set-heading{padding:0 4px;margin:0 0 6px;color:#a1a1a6;font-size:13px;font-weight:600;letter-spacing:.01em}
 #ssl .set-card{background:#19191b;border:1px solid rgba(255,255,255,.045);border-radius:17px;margin:0;overflow:hidden}
-#ssl .set-card .r{min-height:57px;padding:13px 15px}
+#ssl .set-card .r{min-height:49px;padding:10px 14px}
 #ssl .set-card .r b{font-size:15px;font-weight:450}
 #ssl .set-card .r em{font-size:13px;color:#85858b}
 #ssl .set-card .r+.r::before{left:15px;background:#2b2b2e}
-#ssl .set-card .prof{min-height:76px}
+#ssl .set-card .prof{min-height:66px}
 #ssl .set-card .sgw{padding:13px}
-#ssl .set-profile{margin-bottom:23px}
+#ssl .set-profile{margin-bottom:14px}
 #ssl .set-profile .gp{background:#19191b;border:1px solid rgba(255,255,255,.045);border-radius:17px;margin:0}
-#ssl .set-danger{margin-top:25px}
+#ssl .set-danger{margin-top:15px}
 #ssl .set-danger .set-heading{color:#77777d}
 #ssl .set-danger .r{min-height:52px}
 #ssl .set-card .r.red b{color:#ff5b55}
-#ssl .telegram-connect{width:100%;min-height:58px;display:flex;align-items:center;justify-content:center;gap:11px;padding:0 18px;border:1px solid rgba(74,139,226,.22);border-radius:14px;background:linear-gradient(180deg,#153b68 0%,#102e52 100%);color:#f5f8ff;font-size:15px;font-weight:600;letter-spacing:.01em;box-shadow:inset 0 1px 0 rgba(255,255,255,.07);transition:filter .18s,transform .18s}
+#ssl .telegram-connect{width:100%;min-height:50px;display:flex;align-items:center;justify-content:center;gap:11px;padding:0 18px;border:1px solid rgba(74,139,226,.22);border-radius:14px;background:linear-gradient(180deg,#153b68 0%,#102e52 100%);color:#f5f8ff;font-size:15px;font-weight:600;letter-spacing:.01em;box-shadow:inset 0 1px 0 rgba(255,255,255,.07);transition:filter .18s,transform .18s}
 #ssl .telegram-connect:active{transform:scale(.985);filter:brightness(1.12)}
 #ssl .telegram-connect svg{width:21px;height:21px;flex:none;opacity:.96}
 #ssl .telegram-connect-note{margin:9px 3px 2px;color:#777b84;font-size:12px;line-height:1.45;text-align:center}
 #ssl .telegram-connection{padding:13px}
-#ssl .telegram-account-action{padding:11px 0 2px}
+#ssl .telegram-account-action{padding:8px 0 0}
 .grp{scroll-margin-top:10px}
 .lr{position:relative;padding:13px 16px;animation:dIn .35s var(--ease) both}
 .lr+.lr::before{content:"";position:absolute;left:16px;right:0;top:0;height:1px;background:#2a2a2c}
@@ -403,7 +403,6 @@ button:focus-visible{outline:2px solid #3a7bff;outline-offset:-2px}
     <button class="circ" id="dClose" aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></button>
   </div>
   <div class="dl">
-    <button class="ai" id="aiCard" aria-pressed="true"><span class="aid"></span><span class="ait"><b id="aiT">ИИ активен</b><em id="aiS"></em></span><i class="sw on" id="aiSw"></i></button>
     <nav class="mnv" id="nav">
       <button class="mnb" data-go="new"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span>Новый чат</span></button>
       <button class="mnb" data-go="log"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Журнал действий</span><em id="logN"></em></button>
@@ -494,7 +493,7 @@ function reply(){
  const g=gen,box=$('msgs');
  const d=document.createElement('div');d.className='m a';d.innerHTML='<span class="dots"><i></i><i></i><i></i></span>';
  box.appendChild(d);scrollEnd();
- const text=S.on?'Привет! Я TelegramCore. Сейчас я работаю в демо-режиме, но скоро смогу отвечать по-настоящему.':'ИИ на паузе. Включите его в меню, и я продолжу работу с аккаунтом.';rec('a',text);
+ const text=S.on?'Привет! Я TelegramCore. Сейчас я работаю в демо-режиме, но скоро смогу отвечать по-настоящему.':'AI на паузе. Включите его в настройках, и я продолжу работу с аккаунтом.';rec('a',text);
  setTimeout(()=>{
   if(g!==gen)return;
   const dots=d.querySelector('.dots');if(dots)dots.classList.add('out');
@@ -618,15 +617,11 @@ function ask(t,v,cb,area){dialog(`<h4>${t}</h4><${area?'textarea':'input'} class
 function exp(){const o={settings:S,accounts:accs.map(a=>({name:a.name,phone:a.phone,apiId:a.apiId})),chats,logs};const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o,null,1)],{type:'application/json'}));a.download='telegramcore-export.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 function addLog(t){if(!S.log)return;logs.unshift({t:Date.now(),x:t});if(logs.length>200)logs.length=200;save();if($('lg').classList.contains('on'))renderLog();updMenu()}
 function updMenu(){
- const on=!!S.on,c=$('aiCard');if(!c)return;
- c.classList.toggle('off',!on);c.setAttribute('aria-pressed',on);$('aiSw').classList.toggle('on',on);
- $('aiT').textContent=on?'ИИ активен':'ИИ на паузе';
- $('aiS').textContent=on?'Демо-режим · Telegram не подключён':'Все действия остановлены';
  const pv=Object.values(S.perm);$('permN').textContent=pv.filter(Boolean).length+' из '+pv.length;
  $('autoN').textContent=S.auto?'Вкл':'Выкл';$('logN').textContent=logs.length||'';
 }
 function sch(){const a=acc(),opt=(l,k,list)=>({l,v:S[k],f:()=>pick(l,list,S[k],x=>{S[k]=x;addLog(l+': '+x);commit()})});return[
- ['Что разрешено ИИ',[['Читать сообщения','read'],['Отправлять сообщения','send'],['Удалять сообщения','del'],['Чаты и группы','groups'],['Контакты','contacts'],['Файлы и медиа','media']].map(([l,k])=>({l,sw:'perm.'+k})),'perm'],
+ ['Что разрешено AI',[['Читать сообщения','read'],['Отправлять сообщения','send'],['Удалять сообщения','del'],['Чаты и группы','groups'],['Контакты','contacts'],['Файлы и медиа','media']].map(([l,k])=>({l,sw:'perm.'+k})),'perm'],
  ['Безопасность',[
   {l:'Не трогать секретные чаты',sw:'secret'},{l:'Спрашивать перед удалением',sw:'confDel'},
   opt('Лимит действий','limit',['10 в час','30 в час','100 в час','Без лимита']),
@@ -635,11 +630,11 @@ function sch(){const a=acc(),opt=(l,k,list)=>({l,v:S[k],f:()=>pick(l,list,S[k],x
   {l:'Журнал действий',sw:'log'}],'safe'],
  ['Авто-ответ',[{l:'Авто-ответ',sw:'auto'},{l:'Только в личных чатах',sw:'autoDm'},
   {l:'Текст ответа',v:S.autoTx?'задан':'нет',f:()=>ask('Текст авто-ответа',S.autoTx,x=>{S.autoTx=x;addLog('Изменён текст авто-ответа');commit()},1)}],'auto'],
- ['Поведение ИИ',[
+ ['Поведение AI',[{l:'AI активен',sw:'on'}, 
   {l:'Модель',v:cur,f:()=>pick('Модель',[...new Set(MODELS.flatMap(g=>g[1]).map(m=>m[0]))],cur,x=>{cur=x;$('chipTx').textContent=x;commit()})},
   opt('Тон ответов','tone',['Нейтральный','Дружелюбный','Деловой','Кратко']),
   opt('Язык ответов','lang',['Русский','English','Как у собеседника']),
-  {l:'Инструкции для ИИ',v:S.style?'заданы':'нет',f:()=>ask('Как ИИ пишет от вашего имени',S.style,x=>{S.style=x;addLog('Изменены инструкции для ИИ');commit()},1)},
+  {l:'Инструкции для AI',v:S.style?'заданы':'нет',f:()=>ask('Как ИИ пишет от вашего имени',S.style,x=>{S.style=x;addLog('Изменены инструкции для ИИ');commit()},1)},
   {l:'Помечать сообщения ИИ',sw:'sign'}]],
  ['Приложение',[{l:'Уведомления',sw:'notif'},{l:'Тактильный отклик',sw:'haptic'}]],
  ['Данные',[
@@ -682,7 +677,6 @@ $('dSet').onclick=()=>openSet();
 $('ssX').onclick=closeSS;
 
 /* ===== menu actions ===== */
-$('aiCard').onclick=()=>{hap();S.on=S.on?0:1;addLog(S.on?'ИИ возобновил работу':'ИИ поставлен на паузу');save();updMenu()};
 $('nav').onclick=e=>{const b=e.target.closest('.mnb');if(!b)return;hap();const g=b.dataset.go;
  if(g==='new')createNewChat();else if(g==='log'){renderLog();$('lg').classList.add('on')}else openSet(g)};
 function renderLog(){
