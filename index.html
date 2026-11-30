@@ -489,6 +489,7 @@ $('chat').addEventListener('pointerdown',e=>{if(app.classList.contains('kbopen')
 /* send */
 let gen=0;
 const scrollEnd=()=>{const b=$('msgs');b.scrollTo({top:b.scrollHeight,behavior:'smooth'})};
+function notifyReply(text){if(!S.notif||!('Notification'in window)||Notification.permission!=='granted'||!document.hidden)return;try{new Notification('TelegramCore',{body:text,tag:'telegramcore-reply'})}catch(_){}}
 function reply(){
  const g=gen,box=$('msgs');
  const d=document.createElement('div');d.className='m a';d.innerHTML='<span class="dots"><i></i><i></i><i></i></span>';
@@ -502,7 +503,8 @@ function reply(){
    d.textContent='';
    const words=text.split(' ');let i=0;
    (function tick(){
-    if(g!==gen||i>=words.length)return;
+    if(g!==gen)return;
+    if(i>=words.length){notifyReply(text);return}
     const s=document.createElement('span');s.className='w';s.textContent=words[i++];
     d.appendChild(s);if(i<words.length)d.appendChild(document.createTextNode(' '));
     scrollEnd();setTimeout(tick,50+Math.random()*50);
@@ -544,13 +546,13 @@ function replayDrop(){const l=$('logo');l.classList.remove('drop');void l.offset
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2000)}
 
 /* ===== state & storage ===== */
-const DEF={perm:{read:1,send:0,del:0,groups:0,contacts:0,media:1},mode:'confirm',on:1,confDel:1,quiet:'Выкл',auto:0,autoDm:1,autoTx:'',secret:1,limit:'30 в час',skip:'',log:1,tone:'Нейтральный',lang:'Русский',style:'',sign:0,notif:1,haptic:1,model:'Core Max'};
+const DEF={perm:{read:1,send:0,del:0,groups:0,contacts:0,media:1},on:1,confDel:1,quiet:'Выкл',auto:0,autoDm:1,autoTx:'',secret:1,limit:'30 в час',skip:'',log:1,tone:'Нейтральный',lang:'Русский',style:'',sign:0,notif:0,haptic:1,model:'Core Max'};
 const newAcc=n=>({id:Date.now()+Math.random(),name:n,phone:'',apiId:'',apiHash:''});
 let S=JSON.parse(JSON.stringify(DEF)),accs=[newAcc('Мой аккаунт')],ai=0,chats=[],curId=null,logs=[];
 try{
  const j=JSON.parse(localStorage.getItem('tc')||'null');
  if(j&&typeof j==='object'){
-  if(j.S&&typeof j.S==='object'){S=Object.assign({},DEF,j.S);S.perm=Object.assign({},DEF.perm,j.S.perm||{});}
+  if(j.S&&typeof j.S==='object'){S=Object.assign({},DEF,j.S);delete S.mode;S.perm=Object.assign({},DEF.perm,j.S.perm||{});if(S.notif&&(!('Notification'in window)||Notification.permission!=='granted'))S.notif=0;}
   if(Array.isArray(j.accs)&&j.accs.length){
    accs=j.accs.filter(a=>a&&typeof a==='object').map(a=>({...newAcc(String(a.name||'Аккаунт')), ...a, name:String(a.name||'Аккаунт'),apiHash:''}));
    if(!accs.length)accs=[newAcc('Мой аккаунт')];
@@ -569,7 +571,7 @@ const gs=p=>p.split('.').reduce((o,k)=>o[k],S);
 const ss=(p,v)=>{const k=p.split('.'),l=k.pop();k.reduce((o,x)=>o[x],S)[l]=v};
 const CH='<svg width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="#5f5f63" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 1l6 6-6 6"/></svg>';
 const CK='<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10.5 8 15l8.5-10"/></svg>';
-function commit(){save();renderDrawer();renderPop();if($('ss').classList.contains('on'))renderSet()}
+function commit(){const panel=$('ssl'),y=panel.scrollTop,opened=$('ss').classList.contains('on');save();renderDrawer();renderPop();if(opened){renderSet();panel.scrollTop=y}}
 
 /* ===== conversations ===== */
 function rec(r,t){let c=chats.find(x=>x.id===curId);if(!c){curId=Date.now();c={id:curId,t:t.slice(0,42),ts:0,m:[]};chats.push(c);if(chats.length>50)chats.shift()}c.m.push([r,t]);c.ts=Date.now();save();renderDrawer()}
@@ -597,13 +599,13 @@ function closeDrawer(){closePop();drawer.classList.remove('open');dscrim.classLi
 const closePop=()=>$('accPop').classList.remove('on');
 $('menuBtn').onclick=openDrawer;$('dClose').onclick=closeDrawer;dscrim.onclick=closeDrawer;
 function createNewChat(){resetChat();closeDrawer();back();setTimeout(replayDrop,300);renderDrawer()}
-function renderPop(){$('accPop').innerHTML=accs.map((a,i)=>`<button class="pr2" data-i="${i}"><i class="av s">${esc((a.name[0]||'?').toUpperCase())}</i><span><b>${esc(a.name)}</b><em>${esc(a.phone||'не подключён')}</em></span>${i===ai?CK:''}</button>`).join('')+'<hr><button class="pr2" id="accAdd">Добавить аккаунт</button><button class="pr2 red" id="accOut">Выйти</button>'}
+function renderPop(){$('accPop').innerHTML=accs.map((a,i)=>`<button class="pr2" data-i="${i}"><i class="av s">${esc((a.name[0]||'?').toUpperCase())}</i><span><b>${esc(a.name)}</b><em>${esc(a.phone||'локальный профиль')}</em></span>${i===ai?CK:''}</button>`).join('')+'<hr><button class="pr2" id="accAdd">Добавить аккаунт</button><button class="pr2 red" id="accOut">Удалить профиль</button>'}
 $('accBtn').onclick=e=>{e.stopPropagation();renderPop();$('accPop').classList.toggle('on')};
 drawer.addEventListener('pointerdown',e=>{if(!e.target.closest('#accPop,#accBtn'))closePop()});
 $('accPop').onclick=e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.i!==undefined)ai=+b.dataset.i;
- else if(b.id==='accAdd'){closePop();ask('Новый аккаунт Telegram','',v=>{if(v){accs.push(newAcc(v));ai=accs.length-1;commit()}});return}
- else if(b.id==='accOut'){if(!confirm('Выйти из «'+acc().name+'»?'))return;accs.splice(ai,1);if(!accs.length)accs.push(newAcc('Мой аккаунт'));ai=0}
+ else if(b.id==='accAdd'){closePop();toast('Добавление аккаунтов станет доступно после подключения Telegram');return}
+ else if(b.id==='accOut'){if(!confirm('Удалить локальный профиль «'+acc().name+'»?'))return;accs.splice(ai,1);if(!accs.length)accs.push(newAcc('Мой аккаунт'));ai=0}
  closePop();commit()};
 
 /* ===== dialogs ===== */
@@ -620,33 +622,31 @@ function updMenu(){
  const pv=Object.values(S.perm);$('permN').textContent=pv.filter(Boolean).length+' из '+pv.length;
  $('autoN').textContent=S.auto?'Вкл':'Выкл';$('logN').textContent=logs.length||'';
 }
-function sch(){const a=acc(),opt=(l,k,list)=>({l,v:S[k],f:()=>pick(l,list,S[k],x=>{S[k]=x;addLog(l+': '+x);commit()})});return[
+function sch(){const opt=(l,k,list)=>({l,v:S[k],f:()=>pick(l,list,S[k],x=>{S[k]=x;addLog(l+': '+x);commit()})});const appRows=[{l:'Уведомления браузера',sw:'notif'},{l:'Записывать действия',sw:'log'}];if(typeof navigator!=='undefined'&&typeof navigator.vibrate==='function')appRows.push({l:'Тактильный отклик',sw:'haptic'});return[
  ['Что разрешено AI',[['Читать сообщения','read'],['Отправлять сообщения','send'],['Удалять сообщения','del'],['Чаты и группы','groups'],['Контакты','contacts'],['Файлы и медиа','media']].map(([l,k])=>({l,sw:'perm.'+k})),'perm'],
  ['Безопасность',[
   {l:'Не трогать секретные чаты',sw:'secret'},{l:'Спрашивать перед удалением',sw:'confDel'},
   opt('Лимит действий','limit',['10 в час','30 в час','100 в час','Без лимита']),
   opt('Тихие часы','quiet',['Выкл','22:00–08:00','00:00–07:00']),
-  {l:'Исключённые чаты',v:S.skip?S.skip.split(',').filter(x=>x.trim()).length+' шт.':'нет',f:()=>ask('Исключённые чаты (через запятую)',S.skip,x=>{S.skip=x;addLog('Обновлён список исключённых чатов');commit()},1)},
-  {l:'Журнал действий',sw:'log'}],'safe'],
+  {l:'Исключённые чаты',v:S.skip?S.skip.split(',').filter(x=>x.trim()).length+' шт.':'нет',f:()=>ask('Исключённые чаты (через запятую)',S.skip,x=>{S.skip=x;addLog('Обновлён список исключённых чатов');commit()},1)}],'safe'], 
  ['Авто-ответ',[{l:'Авто-ответ',sw:'auto'},{l:'Только в личных чатах',sw:'autoDm'},
   {l:'Текст ответа',v:S.autoTx?'задан':'нет',f:()=>ask('Текст авто-ответа',S.autoTx,x=>{S.autoTx=x;addLog('Изменён текст авто-ответа');commit()},1)}],'auto'],
  ['Поведение AI',[{l:'AI активен',sw:'on'}, 
   {l:'Модель',v:cur,f:()=>pick('Модель',[...new Set(MODELS.flatMap(g=>g[1]).map(m=>m[0]))],cur,x=>{cur=x;$('chipTx').textContent=x;commit()})},
   opt('Тон ответов','tone',['Нейтральный','Дружелюбный','Деловой','Кратко']),
   opt('Язык ответов','lang',['Русский','English','Как у собеседника']),
-  {l:'Инструкции для AI',v:S.style?'заданы':'нет',f:()=>ask('Как ИИ пишет от вашего имени',S.style,x=>{S.style=x;addLog('Изменены инструкции для ИИ');commit()},1)},
+  {l:'Инструкции для AI',v:S.style?'заданы':'нет',f:()=>ask('Инструкции для AI',S.style,x=>{S.style=x;addLog('Изменены инструкции для AI');commit()},1)},
   {l:'Помечать сообщения ИИ',sw:'sign'}]],
- ['Приложение',[{l:'Уведомления',sw:'notif'},{l:'Тактильный отклик',sw:'haptic'}]],
+ ['Приложение',appRows],
  ['Данные',[
   {l:'Экспорт данных',f:exp},
   {l:'Очистить разговоры',f:()=>{if(confirm('Удалить все разговоры?')){chats=[];resetChat();commit()}}},
   {l:'Сбросить настройки',f:()=>{if(confirm('Сбросить настройки?')){S=JSON.parse(JSON.stringify(DEF));cur=S.model;$('chipTx').textContent=cur;addLog('Настройки сброшены');commit()}}}]],
- ['',[{l:'Отключить аккаунт',red:1,f:()=>{if(confirm('Стереть данные подключения этого аккаунта?')){a.phone=a.apiId=a.apiHash='';addLog('Данные подключения стёрты');commit()}}}]]
 ]}
 let SC=[];
 function renderSet(){
  const a=acc();SC=sch();
- const prof=`<section class="set-profile"><div class="gp set-card"><button class="r prof" data-g="p"><i class="av">${esc((a.name[0]||'?').toUpperCase())}</i><span><b>${esc(a.name)}</b><em>${esc(a.phone||'Telegram не подключён')}</em></span>${CH}</button></div><div class="telegram-account-action"><button type="button" class="telegram-connect" data-connect-telegram><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21.4 4.6 18.2 19c-.24 1.02-.86 1.27-1.74.79l-4.8-3.54-2.32 2.23c-.26.26-.48.48-.98.48l.35-4.9 8.92-8.06c.39-.35-.08-.55-.6-.2L6.01 12.9l-4.7-1.47c-1.02-.32-1.04-1.02.21-1.51L19.9 3.1c.86-.31 1.61.21 1.5 1.5Z" fill="currentColor"/></svg><span>Добавить в Telegram</span></button></div></section>`;
+ const prof=`<section class="set-profile"><div class="gp set-card"><button class="r prof" data-g="p"><i class="av">${esc((a.name[0]||'?').toUpperCase())}</i><span><b>${esc(a.name)}</b><em>${esc(a.phone||'Telegram не подключён')}</em></span>${CH}</button></div><div class="telegram-account-action"><button type="button" class="telegram-connect" data-connect-telegram><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21.4 4.6 18.2 19c-.24 1.02-.86 1.27-1.74.79l-4.8-3.54-2.32 2.23c-.26.26-.48.48-.98.48l.35-4.9 8.92-8.06c.39-.35-.08-.55-.6-.2L6.01 12.9l-4.7-1.47c-1.02-.32-1.04-1.02.21-1.51L19.9 3.1c.86-.31 1.61.21 1.5 1.5Z" fill="currentColor"/></svg><span>Добавить в Telegram</span></button><p class="telegram-connect-note">Telegram пока не подключён к серверу. Эти параметры сохраняются на устройстве и пока не управляют аккаунтом.</p></div></section>`;
  $('ssl').innerHTML=prof+SC.map((g,gi)=>{
   const title=g[0]||'Управление аккаунтом';
   const rows=g[1].map((r,ri)=>{
@@ -661,9 +661,17 @@ $('ssl').onclick=e=>{
  const b=e.target.closest('.r');if(!b)return;hap();
  if(b.dataset.g==='p'){ask('Имя аккаунта',acc().name,x=>{if(x){acc().name=x;commit()}});return}
  const r=SC[b.dataset.g][1][b.dataset.r];
+ if(r.sw==='notif'){
+  if(S.notif){S.notif=0;save();b.querySelector('.sw').classList.remove('on');addLog('Уведомления браузера выключены');toast('Уведомления выключены');return}
+  if(!('Notification'in window)){toast('Этот браузер не поддерживает уведомления');return}
+  if(Notification.permission==='denied'){toast('Разрешите уведомления в настройках Safari');return}
+  const askPermission=Notification.permission==='granted'?Promise.resolve('granted'):Notification.requestPermission();
+  Promise.resolve(askPermission).then(permission=>{if(permission==='granted'){S.notif=1;save();renderSet();addLog('Уведомления браузера включены');toast('Уведомления включены')}else toast('Разрешение на уведомления не получено')}).catch(()=>toast('Не удалось запросить разрешение на уведомления'));
+  return;
+ }
  if(r.sw){
   const v=gs(r.sw)?0:1;
-  if(r.sw!=='log'&&r.sw!=='notif'&&r.sw!=='haptic')addLog((v?'Включено: ':'Выключено: ')+r.l);
+  if(r.sw!=='log'&&r.sw!=='haptic')addLog((v?'Включено: ':'Выключено: ')+r.l);
   ss(r.sw,v);b.querySelector('.sw').classList.toggle('on',!!v);save();updMenu();
   if(r.sw==='notif'&&v&&window.Notification&&Notification.permission==='default')Notification.requestPermission();
   return}
