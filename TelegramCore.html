@@ -529,35 +529,18 @@ function openModelPicker(e){
  if(app.classList.contains('sheetopen'))return;
  openSheet();
 }
-/* Handle the original touch before iOS can retarget the later click
-   after the keyboard changes the viewport and composer layout. */
-const modelChip=$('chip');
+/* The collapsed composer opens on its own surface. The expanded input
+   keeps native focus behavior; the model picker belongs only to the chip. */
 $('pill').addEventListener('pointerdown',e=>{
- if(e.isPrimary===false)return;
- /* The collapsed composer also contains working voice/send buttons. */
- if(e.target.closest('.mi,.snd'))return;
+ if(e.isPrimary===false||e.target.closest('.mi,.snd'))return;
  e.preventDefault();
  openKb();
 });
-modelChip.addEventListener('pointerdown',e=>{
- if(!app.classList.contains('kbopen'))return;
- if(e.isPrimary===false)return;
- /* Trust the physical hit-test, not a possibly retargeted event target. */
- const hit=document.elementFromPoint(e.clientX,e.clientY);
- if(hit&&!modelChip.contains(hit)){
-  if(hit.closest('#inp,#card'))openKb();
-  return;
- }
+const modelChip=$('chip');
+modelChip.addEventListener('click',e=>{
  e.preventDefault();
- openModelPicker(e);
-});
-modelChip.addEventListener('keydown',e=>{
- if(e.key!=='Enter')return;
- e.preventDefault();e.stopPropagation();openModelPicker(e);
-});
-modelChip.addEventListener('keyup',e=>{
- if(e.key!==' ')return;
- e.preventDefault();e.stopPropagation();openModelPicker(e);
+ e.stopPropagation();
+ openModelPicker();
 });
 $('shX').onclick=closeSheet;$('scrim').onclick=closeSheet;
 let y0=null;const sh=$('sheet');
