@@ -272,6 +272,14 @@ button:focus-visible{outline:2px solid #3a7bff;outline-offset:-2px}
 .drawer.open .dl>.grp{animation:dIn .45s var(--ease) .29s both}
 .drawer.open #convs{animation:dIn .45s var(--ease) .33s both}
 
+/* ===== settings: compact accordion layout ===== */
+.grp-toggle{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:0 16px;margin:0 0 6px;border-radius:15px;background:#171719;text-align:left;color:#fff;font-size:14px;font-weight:600;letter-spacing:.1px}
+.grp-toggle span{flex:1}
+.grp-toggle em{font-style:normal;color:#85858b;font-size:12px;font-weight:400}
+.grp-toggle i{width:8px;height:8px;border-right:1.7px solid #85858b;border-bottom:1.7px solid #85858b;transform:rotate(45deg);transition:transform .2s;margin:0 4px 4px 2px}
+.grp-toggle.open i{transform:rotate(225deg);margin-top:7px;margin-bottom:0}
+#ssl .gp[hidden]{display:none}
+#ssl .gp{margin-bottom:8px}
 /* ===== settings: mode switch, locked rows, log ===== */
 .settings-search{flex:none;margin:8px 16px 10px}
 #ssl{padding-top:2px}
@@ -589,7 +597,7 @@ function ask(t,v,cb,area){dialog(`<h4>${t}</h4><${area?'textarea':'input'} class
 /* ===== settings ===== */
 function exp(){const o={settings:S,accounts:accs.map(a=>({name:a.name,phone:a.phone,apiId:a.apiId})),chats,logs};const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o,null,1)],{type:'application/json'}));a.download='telegramcore-export.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 const MODES=[['read','Чтение'],['confirm','Подтверждение'],['auto','Авто']];
-const MD={read:'ИИ только читает чаты, ничего не отправляет и не удаляет.',confirm:'ИИ предлагает действие, вы подтверждаете его одним нажатием.',auto:'ИИ действует сам в рамках разрешений и лимита.'};
+const MD={read:'Только просмотр.',confirm:'Спрашивает перед действием.',auto:'Действует сам в рамках разрешений.'};
 const lockd=k=>S.mode==='read'&&(['send','del','auto'].includes(k));
 function addLog(t){if(!S.log)return;logs.unshift({t:Date.now(),x:t});if(logs.length>200)logs.length=200;save();if($('lg').classList.contains('on'))renderLog();updMenu()}
 function updMenu(){
@@ -630,14 +638,24 @@ function sch(){const a=acc(),opt=(l,k,list)=>({l,v:S[k],f:()=>pick(l,list,S[k],x
  ['',[{l:'Отключить аккаунт',red:1,f:()=>{if(confirm('Стереть данные подключения этого аккаунта?')){a.phone=a.apiId=a.apiHash='';addLog('Данные подключения стёрты');commit()}}}]]
 ]}
 let SC=[];
+const OPEN_GROUPS=new Set([0]);
+function groupSummary(g,a){
+ if(g[2]==='conn')return a.phone&&a.apiId?'Данные указаны':'Не подключено';
+ if(g[2]==='perm'){const vals=Object.values(S.perm);return vals.filter(Boolean).length+'/'+vals.length;}
+ if(g[2]==='safe')return S.limit;
+ if(g[2]==='auto')return S.auto?'Вкл':'Выкл';
+ return '';
+}
 function renderSet(){
  const q=$('sq').value.trim().toLowerCase(),a=acc();SC=sch();
  const prof=q?'':`<div class="gp"><button class="r prof" data-g="p"><i class="av">${esc((a.name[0]||'?').toUpperCase())}</i><span><b>${esc(a.name)}</b><em>${esc(a.phone||'Telegram не подключён')}</em></span>${CH}</button></div>`;
  $('ssl').innerHTML=prof+SC.map((g,gi)=>{
   const rows=g[1].map((r,ri)=>[r,ri]).filter(([r])=>!q||r.l.toLowerCase().includes(q));
   if(!rows.length)return'';
-  const head=g[0]?`<div class="grp"${g[2]?` data-gid="${g[2]}"`:''}>${g[0]}</div>`:'';
-  return head+'<div class="gp">'+rows.map(([r,ri])=>{
+  const expanded=!!q||OPEN_GROUPS.has(gi);
+  const summary=groupSummary(g,a);
+  const head=g[0]?'<button type="button" class="grp grp-toggle'+(expanded?' open':'')+'" data-gi="'+gi+'"'+(g[2]?' data-gid="'+g[2]+'"':'')+'><span>'+g[0]+'</span>'+(summary?'<em>'+esc(summary)+'</em>':'')+'<i></i></button>':'';
+  return head+'<div class="gp"'+(expanded?'':' hidden')+'>'+rows.map(([r,ri])=>{
    if(r.seg){const i=Math.max(0,MODES.findIndex(m=>m[0]===S.mode));
     return `<div class="sgw"><div class="seg" id="seg" data-m="${S.mode}" style="--i:${i}"><i class="th"></i>${MODES.map(m=>`<button data-sm="${m[0]}" class="${m[0]===S.mode?'on':''}">${m[1]}</button>`).join('')}</div><p class="sgd" id="sgd">${MD[S.mode]}</p></div>`}
    const pk=r.sw&&r.sw.startsWith('perm.')?r.sw.slice(5):'',lk=(pk&&lockd(pk))||(r.sw==='auto'&&lockd('auto'));
@@ -656,6 +674,7 @@ function setMode(m){
  save();updMenu();renderSet();
 }
 $('ssl').onclick=e=>{
+ const gh=e.target.closest('.grp-toggle');if(gh){const i=Number(gh.dataset.gi);if(OPEN_GROUPS.has(i))OPEN_GROUPS.delete(i);else OPEN_GROUPS.add(i);renderSet();return}
  const sb=e.target.closest('[data-sm]');if(sb){setMode(sb.dataset.sm);return}
  const b=e.target.closest('.r');if(!b)return;hap();
  if(b.dataset.g==='p'){ask('Имя аккаунта',acc().name,x=>{if(x){acc().name=x;commit()}});return}
