@@ -24,9 +24,9 @@ svg{display:block}
 #prev{transform:translateX(24%);opacity:0;pointer-events:none}
 #prev.in{transform:none;opacity:1;pointer-events:auto}
 #chat .msgs{transition:opacity .2s ease,transform .28s var(--ease)}
-#chat .comp{transition:opacity .38s ease,transform .42s cubic-bezier(.22,1,.36,1)}
+#chat .comp{transition:opacity .2s ease}
 #chat.chat-switching .msgs{opacity:0;transform:translateY(9px);pointer-events:none}
-#chat.chat-switching .comp{opacity:0;transform:translateY(18px);pointer-events:none}
+#chat.chat-switching .comp{opacity:0;pointer-events:none}
 .chip .lg{width:18px!important;height:18px!important;min-width:18px;aspect-ratio:1;display:inline-block;flex:0 0 18px;background-image:var(--logo)!important;background-position:center!important;background-size:contain!important;background-repeat:no-repeat!important;transform:none!important;animation:none!important;filter:none!important;border-radius:0;opacity:1}
 .circ{width:44px;height:44px;border-radius:50%;background:var(--btn);display:grid;place-items:center;flex:none;transition:transform .15s}
 .circ:active{transform:scale(.9)}
@@ -142,8 +142,8 @@ svg{display:block}
 .m{align-self:flex-end;max-width:82%;background:#2f5bff;border-radius:18px 18px 4px 18px;padding:9px 14px;font-size:16px;line-height:1.3;user-select:text;-webkit-user-select:text;word-break:break-word;animation:pop .25s var(--ease)}
 @keyframes pop{from{opacity:0;transform:translateY(8px) scale(.96)}}
 .started .logo{opacity:0;pointer-events:none;transition:opacity .3s}
-.comp{bottom:calc(env(safe-area-inset-bottom,0px) + 12px + var(--lift,0px));transition:bottom .28s var(--ease)}
-.msgs{bottom:calc(env(safe-area-inset-bottom,0px) + 130px + var(--lift,0px));transition:bottom .28s var(--ease)}
+.comp{bottom:calc(env(safe-area-inset-bottom,0px) + 12px)}
+.msgs{bottom:calc(env(safe-area-inset-bottom,0px) + 130px)}
 .m.a{position:relative;align-self:flex-start;margin-left:34px;background:#1b1b1d;border-radius:18px 18px 18px 4px}
 .m.a::before{content:"";position:absolute;left:-34px;top:2px;width:26px;height:26px;background:var(--logo) center/contain no-repeat;filter:invert(1);mix-blend-mode:screen;transform-origin:50% 50%;animation:aiLogoFloat 2.4s ease-in-out infinite}
 @keyframes aiLogoFloat{0%,100%{transform:translateY(0) rotate(0) scale(1);opacity:.86}50%{transform:translateY(-3px) rotate(7deg) scale(1.06);opacity:1}}
@@ -464,25 +464,12 @@ $('px').onclick=()=>{const p=$('promo');p.style.transition='opacity .25s';p.styl
 /* native keyboard */
 const inp=$('inp');
 function openKb(){if(app.classList.contains('sheetopen'))return;app.classList.add('kbopen');inp.focus({preventScroll:true})}
-function closeKb(){inp.blur();app.classList.remove('kbopen');updateLift()}
-inp.addEventListener('focus',()=>{app.classList.add('kbopen');updateLift();setTimeout(()=>window.scrollTo(0,0),60)});
+function closeKb(){inp.blur();app.classList.remove('kbopen')}
+inp.addEventListener('focus',()=>{app.classList.add('kbopen');setTimeout(()=>window.scrollTo(0,0),60)});
 inp.addEventListener('keydown',e=>{if(e.key==='Enter'||e.keyCode===13){e.preventDefault();send()}});
 inp.addEventListener('input',()=>{const t=$('pt');t.textContent=inp.value||'Ask TelegramCore to build...';t.style.color=inp.value?'#fff':'';const on=!!inp.value.trim();$('snd1').classList.toggle('on',on);$('snd2').classList.toggle('on',on)});
 const vv=window.visualViewport;
-let baseH=window.innerHeight;
-const touch=('ontouchstart' in window)||navigator.maxTouchPoints>0;
-function updateLift(){
- const open=app.classList.contains('kbopen');
- let lift=0;
- if(open&&touch){
-  const vh=vv?vv.height+vv.offsetTop:window.innerHeight;
-  if(baseH-vh<120)lift=Math.round(Math.min(Math.max(screen.height*.36,250),360));
- }
- app.style.setProperty('--lift',lift+'px');
-}
-addEventListener('resize',()=>{if(!app.classList.contains('kbopen'))baseH=window.innerHeight});
-if(vv)vv.addEventListener('resize',()=>setTimeout(updateLift,50));
-inp.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==inp){app.classList.remove('kbopen');updateLift()}},150));
+inp.addEventListener('blur',()=>{if(document.activeElement!==inp)app.classList.remove('kbopen')});
 let raf=0;function sync(){if(!vv||raf)return;raf=requestAnimationFrame(()=>{raf=0;app.style.bottom='auto';app.style.height=vv.height+'px';app.style.top=vv.offsetTop+'px'})}
 if(vv){vv.addEventListener('resize',sync);vv.addEventListener('scroll',sync)}
 $('pill').onclick=openKb;$('card').onclick=e=>{if(!e.target.closest('.chip,.plus,.mi,.snd'))openKb()};
