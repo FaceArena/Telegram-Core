@@ -429,7 +429,7 @@ const MODELS=[
 function icon(n,small=false){
  const z=small?18:28;
  if(n==='Core Max')return '<i class="lg" style="width:'+z+'px;height:'+z+'px"></i>';
- if(n.startsWith('GPT-'))return '<img class="brand-model-logo" alt="OpenAI" src="https://cdn.simpleicons.org/openai/FFFFFF" style="width:'+z+'px;height:'+z+'px;object-fit:contain">';
+ if(n.startsWith('GPT-'))return '<img class="brand-model-logo" alt="ChatGPT" src="https://upload.wikimedia.org/wikipedia/commons/e/ef/ChatGPT-Logo.svg" style="width:'+z+'px;height:'+z+'px;object-fit:contain;filter:brightness(0) invert(1)">';
  if(n.startsWith('Gemini'))return '<img class="brand-model-logo" alt="Google Gemini" src="https://cdn.simpleicons.org/googlegemini/8E75B2" style="width:'+z+'px;height:'+z+'px;object-fit:contain">';
  return '<i class="lg" style="width:'+z+'px;height:'+z+'px"></i>';
 }
@@ -512,8 +512,19 @@ function openModelPicker(e){
  if(app.classList.contains('sheetopen'))return;
  openSheet();
 }
-/* Use click only: pointerup can retarget to the chip after iOS keyboard/layout shifts. */
-$('chip').addEventListener('click',openModelPicker);
+/* Only open the picker when the same interaction began on the model chip.
+   iOS can retarget a click after the keyboard changes the viewport/layout. */
+let chipPressStarted=false;
+document.addEventListener('pointerdown',e=>{
+ chipPressStarted=!!(e.target&&e.target.closest&&e.target.closest('#chip'));
+},true);
+$('chip').addEventListener('click',e=>{
+ const keyboardActivation=e.detail===0;
+ if(!chipPressStarted&&!keyboardActivation){e.preventDefault();e.stopPropagation();return}
+ chipPressStarted=false;
+ openModelPicker(e);
+});
+$('chip').addEventListener('pointercancel',()=>{chipPressStarted=false});
 $('shX').onclick=closeSheet;$('scrim').onclick=closeSheet;
 let y0=null;const sh=$('sheet');
 $('shH').addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;y0=e.clientY;sh.classList.add('drag');$('shH').setPointerCapture(e.pointerId)});
