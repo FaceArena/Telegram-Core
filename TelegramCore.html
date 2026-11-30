@@ -529,15 +529,27 @@ function openModelPicker(e){
    iOS can retarget a click after the keyboard changes the viewport/layout. */
 let chipPressStarted=false;
 document.addEventListener('pointerdown',e=>{
- chipPressStarted=!!(e.target&&e.target.closest&&e.target.closest('#chip'));
+ chipPressStarted=!!(e.isPrimary&&e.target&&e.target.closest&&e.target.closest('#chip'));
 },true);
-$('chip').addEventListener('click',e=>{
- const keyboardActivation=e.detail===0;
- if(!chipPressStarted&&!keyboardActivation){e.preventDefault();e.stopPropagation();return}
+document.addEventListener('pointerup',()=>{
+ setTimeout(()=>{chipPressStarted=false},0);
+},true);
+document.addEventListener('pointercancel',()=>{chipPressStarted=false},true);
+const modelChip=$('chip');
+modelChip.addEventListener('click',e=>{
+ const pointerActivation=chipPressStarted;
  chipPressStarted=false;
+ if(!pointerActivation){e.preventDefault();e.stopPropagation();return}
  openModelPicker(e);
 });
-$('chip').addEventListener('pointercancel',()=>{chipPressStarted=false});
+modelChip.addEventListener('keydown',e=>{
+ if(e.key!=='Enter')return;
+ e.preventDefault();e.stopPropagation();openModelPicker(e);
+});
+modelChip.addEventListener('keyup',e=>{
+ if(e.key!==' ')return;
+ e.preventDefault();e.stopPropagation();openModelPicker(e);
+});
 $('shX').onclick=closeSheet;$('scrim').onclick=closeSheet;
 let y0=null;const sh=$('sheet');
 $('shH').addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;y0=e.clientY;sh.classList.add('drag');$('shH').setPointerCapture(e.pointerId)});
