@@ -53,7 +53,7 @@ svg{display:block}
 .val{color:#fff}
 @keyframes bl{50%{opacity:0}}
 .row{position:absolute;left:12px;right:14px;bottom:12px;display:flex;align-items:center;justify-content:space-between}
-.chip{display:flex;align-items:center;gap:6px;color:#6d6d72;font-size:13px;margin-left:4px;padding:6px 8px;border-radius:14px}
+.chip{display:flex;align-items:center;gap:6px;color:#6d6d72;font-size:13px;margin-left:4px;padding:6px 8px;border-radius:14px;position:relative;z-index:5;pointer-events:auto}
 .chip:active{background:rgba(255,255,255,.08)}
 .plus{width:26px;height:26px;display:grid;place-items:center}
 /* keyboard */
@@ -504,7 +504,14 @@ function send(){
 /* sheet */
 function openSheet(){closeKb();app.classList.add('sheetopen','dim');$('list').scrollTop=0}
 function closeSheet(){app.classList.remove('sheetopen','dim');$('sheet').style.transform=''}
-$('chip').onclick=e=>{e.stopPropagation();openSheet()};
+let chipPointerAt=0;
+function openModelPicker(e){
+ if(e){e.preventDefault();e.stopPropagation()}
+ if(app.classList.contains('sheetopen'))return;
+ openSheet();
+}
+$('chip').addEventListener('pointerup',e=>{chipPointerAt=Date.now();openModelPicker(e)});
+$('chip').addEventListener('click',e=>{if(Date.now()-chipPointerAt<700){e.preventDefault();e.stopPropagation();return}openModelPicker(e)});
 $('shX').onclick=closeSheet;$('scrim').onclick=closeSheet;
 let y0=null;const sh=$('sheet');
 $('shH').addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;y0=e.clientY;sh.classList.add('drag');$('shH').setPointerCapture(e.pointerId)});
