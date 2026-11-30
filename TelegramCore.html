@@ -289,6 +289,11 @@ button:focus-visible{outline:2px solid #3a7bff;outline-offset:-2px}
 #ssl .set-danger .set-heading{color:#77777d}
 #ssl .set-danger .r{min-height:52px}
 #ssl .set-card .r.red b{color:#ff5b55}
+#ssl .telegram-connect{width:100%;min-height:58px;display:flex;align-items:center;justify-content:center;gap:11px;padding:0 18px;border:1px solid rgba(74,139,226,.22);border-radius:14px;background:linear-gradient(180deg,#153b68 0%,#102e52 100%);color:#f5f8ff;font-size:15px;font-weight:600;letter-spacing:.01em;box-shadow:inset 0 1px 0 rgba(255,255,255,.07);transition:filter .18s,transform .18s}
+#ssl .telegram-connect:active{transform:scale(.985);filter:brightness(1.12)}
+#ssl .telegram-connect svg{width:21px;height:21px;flex:none;opacity:.96}
+#ssl .telegram-connect-note{margin:9px 3px 2px;color:#777b84;font-size:12px;line-height:1.45;text-align:center}
+#ssl .telegram-connection{padding:13px}
 .grp{scroll-margin-top:10px}
 .r.dis{opacity:.4;cursor:not-allowed}
 
@@ -612,11 +617,7 @@ function updMenu(){
 }
 function sch(){const a=acc(),opt=(l,k,list)=>({l,v:S[k],f:()=>pick(l,list,S[k],x=>{S[k]=x;addLog(l+': '+x);commit()})});return[
  ['Режим ИИ',[{l:'Режим ИИ',seg:1}],'mode'],
- ['Подключение Telegram',[
-  {l:'Номер телефона',v:a.phone||'не указан',f:()=>ask('Номер телефона',a.phone,x=>{a.phone=x;addLog('Изменён номер телефона');commit()})},
-  {l:'API ID',v:a.apiId||'не указан',f:()=>ask('API ID (my.telegram.org)',a.apiId,x=>{a.apiId=x.replace(/\D/g,'');addLog('Изменён API ID');commit()})},
-  {l:'API Hash',v:a.apiHash?'••••••••':'не указан',f:()=>ask('API Hash',a.apiHash,x=>{a.apiHash=x;addLog('Изменён API Hash');commit()})},
-  {l:'Получить API ID и Hash',f:()=>window.open('https://my.telegram.org','_blank','noopener')}],'conn'],
+ ['Подключение Telegram',[{connect:1}],'conn'],
  ['Что разрешено ИИ',[['Читать сообщения','read'],['Отправлять сообщения','send'],['Удалять сообщения','del'],['Чаты и группы','groups'],['Контакты','contacts'],['Файлы и медиа','media']].map(([l,k])=>({l,sw:'perm.'+k})),'perm'],
  ['Безопасность',[
   {l:'Не трогать секретные чаты',sw:'secret'},{l:'Спрашивать перед удалением',sw:'confDel'},
@@ -646,6 +647,7 @@ function renderSet(){
  $('ssl').innerHTML=prof+SC.map((g,gi)=>{
   const title=g[0]||'Управление аккаунтом';
   const rows=g[1].map((r,ri)=>{
+   if(r.connect)return `<div class="telegram-connection"><button type="button" class="telegram-connect" data-connect-telegram><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21.4 4.6 18.2 19c-.24 1.02-.86 1.27-1.74.79l-4.8-3.54-2.32 2.23c-.26.26-.48.48-.98.48l.35-4.9 8.92-8.06c.39-.35-.08-.55-.6-.2L6.01 12.9l-4.7-1.47c-1.02-.32-1.04-1.02.21-1.51L19.9 3.1c.86-.31 1.61.21 1.5 1.5Z" fill="currentColor"/></svg><span>${a.phone?'Переподключить Telegram':'Войти в Telegram'}</span></button><p class="telegram-connect-note">${a.phone?'Аккаунт пока не подтверждён на сервере':'Подключение личного аккаунта Telegram'}</p></div>`;
    if(r.seg){const i=Math.max(0,MODES.findIndex(m=>m[0]===S.mode));
     return `<div class="sgw"><div class="seg" id="seg" data-m="${S.mode}" style="--i:${i}"><i class="th"></i>${MODES.map(m=>`<button data-sm="${m[0]}" class="${m[0]===S.mode?'on':''}">${m[1]}</button>`).join('')}</div><p class="sgd" id="sgd">${MD[S.mode]}</p></div>`}
    const pk=r.sw&&r.sw.startsWith('perm.')?r.sw.slice(5):'',lk=(pk&&lockd(pk))||(r.sw==='auto'&&lockd('auto'));
@@ -666,6 +668,7 @@ function setMode(m){
  save();updMenu();renderSet();
 }
 $('ssl').onclick=e=>{
+ if(e.target.closest('[data-connect-telegram]')){hap();toast('Сервер авторизации Telegram ещё не подключён');return}
  const sb=e.target.closest('[data-sm]');if(sb){setMode(sb.dataset.sm);return}
  const b=e.target.closest('.r');if(!b)return;hap();
  if(b.dataset.g==='p'){ask('Имя аккаунта',acc().name,x=>{if(x){acc().name=x;commit()}});return}
