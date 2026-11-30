@@ -19,12 +19,13 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-
 .pill,.card,.chip,.it{touch-action:manipulation}
 .app{position:fixed;inset:0;overflow:hidden;padding-top:env(safe-area-inset-top,0px)}
 svg{display:block}
-.view{position:absolute;inset:0;transition:transform .38s var(--ease),opacity .3s ease;will-change:transform,opacity}
+.view{position:absolute;inset:0;transition:transform .52s cubic-bezier(.22,1,.36,1),opacity .42s ease,filter .42s ease;will-change:transform,opacity,filter}
+.view.chat-entering{opacity:0;filter:blur(9px)}
 #chat.out{transform:translateX(-16%);opacity:0;pointer-events:none}
 #prev{transform:translateX(24%);opacity:0;pointer-events:none}
 #prev.in{transform:none;opacity:1;pointer-events:auto}
-#chat .msgs,#chat .comp{transition:opacity .2s ease,transform .28s var(--ease)}
-#chat.chat-switching .msgs,#chat.chat-switching .comp{opacity:0;transform:translateY(9px);pointer-events:none}
+#chat .msgs,#chat .comp{transition:opacity .42s ease,transform .52s cubic-bezier(.22,1,.36,1),filter .42s ease}
+#chat.chat-entering .msgs,#chat.chat-entering .comp{opacity:0;transform:translateY(18px) scale(.992);filter:blur(5px);pointer-events:none}
 .chip .lg{width:18px!important;height:18px!important;min-width:18px;aspect-ratio:1;display:inline-block;flex:0 0 18px;background-image:var(--logo)!important;background-position:center!important;background-size:contain!important;background-repeat:no-repeat!important;transform:none!important;animation:none!important;filter:none!important;border-radius:0;opacity:1}
 .circ{width:44px;height:44px;border-radius:50%;background:var(--btn);display:grid;place-items:center;flex:none;transition:transform .15s}
 .circ:active{transform:scale(.9)}
@@ -576,9 +577,9 @@ function commit(){const panel=$('ssl'),y=panel.scrollTop,opened=$('ss').classLis
 /* ===== conversations ===== */
 function rec(r,t){let c=chats.find(x=>x.id===curId);if(!c){curId=Date.now();c={id:curId,t:t.slice(0,42),ts:0,m:[]};chats.push(c);if(chats.length>50)chats.shift()}c.m.push([r,t]);c.ts=Date.now();save();renderDrawer()}
 function resetChat(){gen++;curId=null;$('msgs').innerHTML='';app.classList.remove('started');inp.value='';inp.dispatchEvent(new Event('input'))}
-function openChat(id){const c=chats.find(x=>x.id===id);if(!c)return;const view=$('chat');view.classList.add('chat-switching');void view.offsetWidth;gen++;curId=id;const b=$('msgs');b.innerHTML='';
+function openChat(id){const c=chats.find(x=>x.id===id);if(!c)return;const view=$('chat');view.classList.add('chat-entering');void view.offsetWidth;gen++;curId=id;const b=$('msgs');b.innerHTML='';
  c.m.forEach(([r,t])=>{const d=document.createElement('div');d.className=r==='a'?'m a':'m';d.textContent=t;d.style.animation='none';b.appendChild(d)});
- app.classList.add('started');b.scrollTop=b.scrollHeight;closeKb();closeSheet();closeDrawer();back();requestAnimationFrame(()=>requestAnimationFrame(()=>view.classList.remove('chat-switching')))}
+ app.classList.add('started');b.scrollTop=b.scrollHeight;closeKb();closeSheet();closeDrawer();back();setTimeout(()=>requestAnimationFrame(()=>view.classList.remove('chat-entering')),90)}
 function ago(ts){const d=new Date(ts),n=new Date();if(d.toDateString()===n.toDateString())return d.toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'});if(n-d<6*864e5)return d.toLocaleDateString('ru',{weekday:'long'});return d.toLocaleDateString('ru',{day:'numeric',month:'short'})}
 function renderDrawer(){
  updMenu();const a=acc();$('accN').textContent=a.name;$('avA').textContent=(a.name[0]||'?').toUpperCase();
