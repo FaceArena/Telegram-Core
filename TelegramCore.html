@@ -60,7 +60,9 @@ svg{display:block}
 .val{color:#fff}
 @keyframes bl{50%{opacity:0}}
 .row{position:absolute;left:12px;right:14px;bottom:12px;display:flex;align-items:center;justify-content:space-between}
-.chip{display:flex;align-items:center;gap:6px;color:#6d6d72;font-size:13px;margin-left:4px;padding:6px 8px;border-radius:14px;position:relative;z-index:5;pointer-events:auto}
+.chip{display:flex;align-items:center;gap:6px;color:#6d6d72;font-size:13px;margin-left:4px;padding:6px 8px;border-radius:14px;position:relative;z-index:5}
+/* The model chip belongs to the expanded composer only. The collapsed card is invisible but overlaps the input's left side. */
+.kbopen .chip{pointer-events:auto}
 .chip:active{background:rgba(255,255,255,.08)}
 .plus{width:26px;height:26px;display:grid;place-items:center}
 /* keyboard */
@@ -538,6 +540,7 @@ $('pill').addEventListener('pointerdown',e=>{
  openKb();
 });
 modelChip.addEventListener('pointerdown',e=>{
+ if(!app.classList.contains('kbopen'))return;
  if(e.isPrimary===false)return;
  /* Trust the physical hit-test, not a possibly retargeted event target. */
  const hit=document.elementFromPoint(e.clientX,e.clientY);
