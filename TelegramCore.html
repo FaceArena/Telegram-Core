@@ -274,6 +274,30 @@ button:focus-visible{outline:2px solid #3a7bff;outline-offset:-2px}
 
 /* ===== settings: clean grouped layout ===== */
 #ssl{padding-top:8px}
+/* iOS-inspired liquid glass for settings */
+#ssl .set-section,#ssl .set-profile{isolation:isolate}
+#ssl .set-card,#ssl .set-profile .gp{
+ position:relative;overflow:hidden;
+ background:radial-gradient(120% 95% at 0% 0%,rgba(255,255,255,.105),transparent 48%),radial-gradient(90% 100% at 100% 100%,rgba(76,126,255,.075),transparent 55%),linear-gradient(145deg,rgba(255,255,255,.075),rgba(255,255,255,.018) 48%,rgba(255,255,255,.035));
+ border:1px solid rgba(255,255,255,.13);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 -1px 0 rgba(255,255,255,.035),0 12px 32px rgba(0,0,0,.2);
+ -webkit-backdrop-filter:blur(26px) saturate(175%);backdrop-filter:blur(26px) saturate(175%);
+}
+#ssl .set-card::before,#ssl .set-profile .gp::before{
+ content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+ background:linear-gradient(118deg,rgba(255,255,255,.14) 0%,rgba(255,255,255,.035) 23%,transparent 43%,transparent 72%,rgba(112,158,255,.065) 100%);opacity:.72;
+}
+#ssl .set-card .r,#ssl .set-profile .r{position:relative;z-index:1}
+#ssl .set-card .r+.r::before{background:linear-gradient(90deg,rgba(255,255,255,.13),rgba(255,255,255,.035))}
+#ssl .set-heading{color:rgba(225,228,238,.68);text-shadow:0 1px 12px rgba(0,0,0,.35)}
+#ssl .telegram-connect{
+ background:linear-gradient(135deg,rgba(30,91,155,.78),rgba(13,48,91,.88));border:1px solid rgba(125,176,255,.3);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 8px 24px rgba(0,35,85,.24);
+ -webkit-backdrop-filter:blur(20px) saturate(160%);backdrop-filter:blur(20px) saturate(160%);
+}
+#ssl .set-card .r:active,#ssl .set-profile .r:active{background:rgba(255,255,255,.055)}
+@media (prefers-reduced-motion:no-preference){#ssl .set-card{transition:border-color .25s ease,box-shadow .25s ease}#ssl .set-card:active{border-color:rgba(255,255,255,.2)}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){#ssl .set-card,#ssl .set-profile .gp{background:#202126}}
 #ssl .set-section{margin:0 0 22px;scroll-margin-top:12px}
 #ssl .set-heading{padding:0 4px;margin:0 0 9px;color:#a1a1a6;font-size:13px;font-weight:600;letter-spacing:.01em}
 #ssl .set-card{background:#19191b;border:1px solid rgba(255,255,255,.045);border-radius:17px;margin:0;overflow:hidden}
