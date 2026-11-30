@@ -139,7 +139,9 @@ svg{display:block}
 .started .logo{opacity:0;pointer-events:none;transition:opacity .3s}
 .comp{bottom:calc(env(safe-area-inset-bottom,0px) + 12px + var(--lift,0px));transition:bottom .28s var(--ease)}
 .msgs{bottom:calc(env(safe-area-inset-bottom,0px) + 130px + var(--lift,0px));transition:bottom .28s var(--ease)}
-.m.a{align-self:flex-start;background:#1b1b1d;border-radius:18px 18px 18px 4px}
+.m.a{position:relative;align-self:flex-start;margin-left:34px;background:#1b1b1d;border-radius:18px 18px 18px 4px}
+.m.a::before{content:"";position:absolute;left:-34px;top:2px;width:26px;height:26px;background:var(--logo) center/contain no-repeat;filter:invert(1);mix-blend-mode:screen;transform-origin:50% 50%;animation:aiLogoFloat 2.4s ease-in-out infinite}
+@keyframes aiLogoFloat{0%,100%{transform:translateY(0) rotate(0) scale(1);opacity:.86}50%{transform:translateY(-3px) rotate(7deg) scale(1.06);opacity:1}}
 .dots{display:inline-flex;gap:4px;padding:5px 0}
 .dots i{width:7px;height:7px;border-radius:50%;background:#8e8e93;animation:dt 1s infinite}
 .dots i:nth-child(2){animation-delay:.15s}
@@ -180,6 +182,8 @@ svg{display:block}
 .m:not(.a){transform-origin:100% 100%;animation:sendIn .42s var(--ease) both}
 @keyframes sendIn{0%{opacity:0;transform:translateY(46px) scale(.82)}60%{opacity:1}100%{opacity:1;transform:none}}
 .m.a{transform-origin:0 100%;animation:aIn .45s cubic-bezier(.3,1.4,.5,1) both}
+.m.a::before{animation:aiLogoFloat 2.4s ease-in-out infinite,aiLogoIn .45s var(--ease) both}
+@keyframes aiLogoIn{from{opacity:0;transform:translateY(7px) scale(.55)}to{opacity:.9;transform:translateY(0) scale(1)}}
 @keyframes aIn{from{opacity:0;transform:translateY(10px) scale(.6)}to{opacity:1;transform:none}}
 .dots{transition:opacity .16s}.dots.out{opacity:0}
 .w{display:inline-block;animation:wIn .38s var(--ease) both}
