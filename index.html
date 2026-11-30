@@ -420,19 +420,17 @@ button:focus-visible{outline:2px solid #3a7bff;outline-offset:-2px}
 <script>
 const $=id=>document.getElementById(id),app=$('app');
 const MODELS=[
- ['TelegramCore',[['Core Max','Основная модель TelegramCore']]],
- ['Другие модели',[
-  ['Gemma 4 31B','Google · Gemma 4 31B Instruct · OpenRouter'],
-  ['Nemotron 3 Ultra','NVIDIA · Nemotron 3 Ultra · OpenRouter'],
-  ['ERNIE 5.5 Flash Preview','Baidu · ERNIE 5.5 Flash Preview · OpenRouter']
+ ['TelegramCore',[['Core Max','Наша собственная основная модель']]],
+ ['Бесплатные модели',[
+  ['GPT-5.6 Luna','OpenAI · бесплатная модель ChatGPT'],
+  ['Gemini Flash-Lite','Google · бесплатная модель Gemini']
  ]]
 ];
 function icon(n,small=false){
  const z=small?18:28;
- if(n.startsWith('Core'))return '<i class="lg" style="width:'+z+'px;height:'+z+'px"></i>';
- if(n.startsWith('Gemma'))return '<img class="brand-model-logo" alt="Google" src="https://cdn.simpleicons.org/google/4285F4" style="width:'+z+'px;height:'+z+'px">';
- if(n.startsWith('Nemotron'))return '<img class="brand-model-logo" alt="NVIDIA" src="https://cdn.simpleicons.org/nvidia/76B900" style="width:'+z+'px;height:'+z+'px">';
- if(n.startsWith('ERNIE'))return '<img class="brand-model-logo" alt="Baidu" src="https://cdn.simpleicons.org/baidu/2932E1" style="width:'+z+'px;height:'+z+'px">';
+ if(n==='Core Max')return '<i class="lg" style="width:'+z+'px;height:'+z+'px"></i>';
+ if(n.startsWith('GPT-'))return '<img class="brand-model-logo" alt="OpenAI" src="https://cdn.simpleicons.org/openai/FFFFFF" style="width:'+z+'px;height:'+z+'px;object-fit:contain">';
+ if(n.startsWith('Gemini'))return '<img class="brand-model-logo" alt="Google Gemini" src="https://cdn.simpleicons.org/googlegemini/8E75B2" style="width:'+z+'px;height:'+z+'px;object-fit:contain">';
  return '<i class="lg" style="width:'+z+'px;height:'+z+'px"></i>';
 }
 function syncModelChip(){
