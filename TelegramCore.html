@@ -28,9 +28,13 @@ svg{display:block}
 #chat.chat-switching .msgs{opacity:0;transform:translateY(9px);pointer-events:none}
 #chat.chat-switching .comp{opacity:0;pointer-events:none}
 .chip .lg{width:18px!important;height:18px!important;min-width:18px;aspect-ratio:1;display:inline-block;flex:0 0 18px;background-image:var(--logo)!important;background-position:center!important;background-size:contain!important;background-repeat:no-repeat!important;transform:none!important;animation:none!important;filter:url(#logo-cutout)!important;mix-blend-mode:normal!important;border-radius:0;opacity:1}
-/* Model marks stay transparent; the Core Free tint must also win inside the selected-model chip. */
-.ic,.ic img,.ic i,#chipIc,.chip #chipIc img,.chip #chipIc i{background-color:transparent!important;border:0!important;box-shadow:none!important}
-.chip .lg.core-free-logo{filter:url(#logo-cutout) sepia(1) saturate(2.8) hue-rotate(350deg) brightness(1.08)!important;mix-blend-mode:normal!important}
+/* Remove the dark pixels baked into the TelegramCore logo artwork itself. */
+.lg{filter:url(#logo-cutout)!important;mix-blend-mode:normal!important}
+/* Keep every model-logo holder transparent; external brand SVGs have no filled backdrop. */
+.ic,.ic img,.ic i,#chipIc,.chip #chipIc img,.chip #chipIc i{background:transparent!important;border:0!important;box-shadow:none!important}
+.ic img,.chip #chipIc img{object-fit:contain;background:transparent!important;mix-blend-mode:normal!important}
+/* Core Free uses the same cut-out mark with a restrained orange tint in every location. */
+.lg.core-free-logo{filter:url(#logo-cutout) sepia(.78) saturate(1.65) hue-rotate(350deg) brightness(1.05)!important;mix-blend-mode:normal!important}
 .circ{width:44px;height:44px;border-radius:50%;background:var(--btn);display:grid;place-items:center;flex:none;transition:transform .15s}
 .circ:active{transform:scale(.9)}
 .top{position:absolute;left:14px;right:14px;top:calc(env(safe-area-inset-top,0px) + 10px);display:flex;justify-content:space-between;transition:opacity .25s}
