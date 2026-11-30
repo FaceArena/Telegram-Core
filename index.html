@@ -342,7 +342,7 @@ button:focus-visible{outline:2px solid #3a7bff;outline-offset:-2px}
       <div class="row">
         <div style="display:flex;align-items:center;gap:2px">
           <button class="plus" id="plusBtn" aria-label="Attach file"><svg width="18" height="18" viewBox="0 0 24 24" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
-          <button class="chip" id="chip"><i class="lg" style="width:18px;height:18px"></i><span id="chipTx">Core Max</span></button>
+          <button class="chip" id="chip"><span id="chipIc"><i class="lg" style="width:18px;height:18px"></i></span><span id="chipTx">Core Max</span></button>
         </div>
         <div class="rt"><button class="mi" id="mic2" aria-label="Voice input"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#777" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="snd" id="snd2" aria-label="Send"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div>
       </div>
@@ -420,21 +420,24 @@ button:focus-visible{outline:2px solid #3a7bff;outline-offset:-2px}
 <script>
 const $=id=>document.getElementById(id),app=$('app');
 const MODELS=[
- ['TelegramCore',[['Core Max','Наша основная модель TelegramCore']]],
- ['Бесплатные модели',[
-  ['Core Free','Бесплатная версия TelegramCore'],
-  ['ChatGPT Free','Бесплатная модель ChatGPT от OpenAI'],
-  ['Gemini Free','Бесплатная модель Gemini от Google']
+ ['TelegramCore',[['Core Max','Основная модель TelegramCore']]],
+ ['Другие модели',[
+  ['Gemma 4 31B','Google · Gemma 4 31B Instruct · OpenRouter'],
+  ['Nemotron 3 Ultra','NVIDIA · Nemotron 3 Ultra · OpenRouter'],
+  ['ERNIE 5.5 Flash Preview','Baidu · ERNIE 5.5 Flash Preview · OpenRouter']
  ]]
 ];
-function icon(n){
- if(n.startsWith('Core'))return '<i class="lg" style="width:28px;height:28px"></i>';
- if(n.startsWith('ChatGPT'))return '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.5"><circle cx="12" cy="12" r="10.2" stroke="#fff"/><path d="M12 6.5a3.4 3.4 0 0 1 2.9 1.6M17 9.6a3.4 3.4 0 0 1 0 3.2M15.4 16.2a3.4 3.4 0 0 1-3.4 1.3M8.7 16.7a3.4 3.4 0 0 1-2.4-2.6M7 11.6a3.4 3.4 0 0 1 1.5-3.9"/></svg>';
- if(n.startsWith('Claude'))return '<span style="color:#e8744f;font-size:26px">✺</span>';
- if(n.startsWith('Gemini'))return '<span style="font-size:26px;background:conic-gradient(#4285f4,#ea4335,#fbbc04,#34a853,#4285f4);-webkit-background-clip:text;background-clip:text;color:transparent">✦</span>';
- if(n.startsWith('Kimi'))return '<b style="font-size:22px;color:#fff">K</b>';
- if(n.startsWith('GLM'))return '<b style="font-size:22px;color:#fff">Z</b>';
- return '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8 16 16 8"/></svg>';
+function icon(n,small=false){
+ const z=small?18:28;
+ if(n.startsWith('Core'))return '<i class="lg" style="width:'+z+'px;height:'+z+'px"></i>';
+ if(n.startsWith('Gemma'))return '<img class="brand-model-logo" alt="Google" src="https://cdn.simpleicons.org/google/4285F4" style="width:'+z+'px;height:'+z+'px">';
+ if(n.startsWith('Nemotron'))return '<img class="brand-model-logo" alt="NVIDIA" src="https://cdn.simpleicons.org/nvidia/76B900" style="width:'+z+'px;height:'+z+'px">';
+ if(n.startsWith('ERNIE'))return '<img class="brand-model-logo" alt="Baidu" src="https://cdn.simpleicons.org/baidu/2932E1" style="width:'+z+'px;height:'+z+'px">';
+ return '<i class="lg" style="width:'+z+'px;height:'+z+'px"></i>';
+}
+function syncModelChip(){
+ $('chipIc').innerHTML=icon(cur,true);
+ $('chipTx').textContent=cur;
 }
 let cur='Core Max';
 const desc=n=>(MODELS.flatMap(g=>g[1]).find(m=>m[0]===n)||[,''])[1];
@@ -446,7 +449,7 @@ function render(f=''){
  $('models').innerHTML=h;
 }
 render();
-$('models').onclick=e=>{const i=e.target.closest('.inf');if(i){e.stopPropagation();toast(desc(i.dataset.info));return}const b=e.target.closest('.it');if(!b)return;cur=b.dataset.m;$('chipTx').textContent=cur;save();render($('q').value);setTimeout(closeSheet,140)};
+$('models').onclick=e=>{const i=e.target.closest('.inf');if(i){e.stopPropagation();toast(desc(i.dataset.info));return}const b=e.target.closest('.it');if(!b)return;cur=b.dataset.m;syncModelChip();save();render($('q').value);setTimeout(closeSheet,140)};
 $('q').oninput=e=>render(e.target.value);
 $('px').onclick=()=>{const p=$('promo');p.style.transition='opacity .25s';p.style.opacity=0;setTimeout(()=>p.style.display='none',250)};
 
@@ -547,7 +550,7 @@ try{
  }
 }catch(_){try{localStorage.removeItem('tc')}catch(__){}}
 const availableModels=MODELS.flatMap(g=>g[1]).map(m=>m[0]);
-cur=availableModels.includes(S.model)?S.model:'Core Max';S.model=cur;$('chipTx').textContent=cur;
+cur=availableModels.includes(S.model)?S.model:'Core Max';S.model=cur;syncModelChip();
 function save(){S.model=cur;try{localStorage.setItem('tc',JSON.stringify({S,accs:accs.map(a=>({...a,apiHash:''})),ai,chats,logs}))}catch(_){}}
 const acc=()=>accs[ai];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -633,7 +636,7 @@ function sch(){const opt=(l,k,list)=>({l,v:S[k],f:()=>pick(l,list,S[k],x=>{S[k]=
  ['Авто-ответ',[{l:'Авто-ответ',sw:'auto'},{l:'Только в личных чатах',sw:'autoDm'},
   {l:'Текст ответа',v:S.autoTx?'задан':'нет',f:()=>ask('Текст авто-ответа',S.autoTx,x=>{S.autoTx=x;addLog('Изменён текст авто-ответа');commit()},1)}],'auto'],
  ['Поведение AI',[{l:'AI активен',sw:'on'}, 
-  {l:'Модель',v:cur,f:()=>pick('Модель',[...new Set(MODELS.flatMap(g=>g[1]).map(m=>m[0]))],cur,x=>{cur=x;$('chipTx').textContent=x;commit()})},
+  {l:'Модель',v:cur,f:()=>pick('Модель',[...new Set(MODELS.flatMap(g=>g[1]).map(m=>m[0]))],cur,x=>{cur=x;syncModelChip();commit()})},
   opt('Тон ответов','tone',['Нейтральный','Дружелюбный','Деловой','Кратко']),
   opt('Язык ответов','lang',['Русский','English','Как у собеседника']),
   {l:'Инструкции для AI',v:S.style?'заданы':'нет',f:()=>ask('Инструкции для AI',S.style,x=>{S.style=x;addLog('Изменены инструкции для AI');commit()},1)},
@@ -642,7 +645,7 @@ function sch(){const opt=(l,k,list)=>({l,v:S[k],f:()=>pick(l,list,S[k],x=>{S[k]=
  ['Данные',[
   {l:'Экспорт данных',f:exp},
   {l:'Очистить разговоры',f:()=>{if(confirm('Удалить все разговоры?')){chats=[];resetChat();commit()}}},
-  {l:'Сбросить настройки',f:()=>{if(confirm('Сбросить настройки?')){S=JSON.parse(JSON.stringify(DEF));cur=S.model;$('chipTx').textContent=cur;addLog('Настройки сброшены');commit()}}}]],
+  {l:'Сбросить настройки',f:()=>{if(confirm('Сбросить настройки?')){S=JSON.parse(JSON.stringify(DEF));cur=S.model;syncModelChip();addLog('Настройки сброшены');commit()}}}]],
 ]}
 let SC=[];
 function renderSet(){
