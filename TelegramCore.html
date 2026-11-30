@@ -28,6 +28,9 @@ svg{display:block}
 #chat.chat-switching .msgs{opacity:0;transform:translateY(9px);pointer-events:none}
 #chat.chat-switching .comp{opacity:0;pointer-events:none}
 .chip .lg{width:18px!important;height:18px!important;min-width:18px;aspect-ratio:1;display:inline-block;flex:0 0 18px;background-image:var(--logo)!important;background-position:center!important;background-size:contain!important;background-repeat:no-repeat!important;transform:none!important;animation:none!important;filter:url(#logo-cutout)!important;mix-blend-mode:normal!important;border-radius:0;opacity:1}
+/* Model marks stay transparent; the Core Free tint must also win inside the selected-model chip. */
+.ic,.ic img,.ic i,#chipIc,.chip #chipIc img,.chip #chipIc i{background-color:transparent!important;border:0!important;box-shadow:none!important}
+.chip .lg.core-free-logo{filter:url(#logo-cutout) sepia(1) saturate(2.8) hue-rotate(350deg) brightness(1.08)!important;mix-blend-mode:normal!important}
 .circ{width:44px;height:44px;border-radius:50%;background:var(--btn);display:grid;place-items:center;flex:none;transition:transform .15s}
 .circ:active{transform:scale(.9)}
 .top{position:absolute;left:14px;right:14px;top:calc(env(safe-area-inset-top,0px) + 10px);display:flex;justify-content:space-between;transition:opacity .25s}
@@ -420,8 +423,9 @@ button:focus-visible{outline:2px solid #3a7bff;outline-offset:-2px}
 <script>
 const $=id=>document.getElementById(id),app=$('app');
 const MODELS=[
- ['TelegramCore',[['Core Max','Наша основная модель'],['Core Free','Бесплатная версия TelegramCore']]],
+ ['TelegramCore',[['Core Max','Наша основная модель']]],
  ['Бесплатные модели',[
+  ['Core Free','Бесплатная версия TelegramCore'],
   ['GPT-5.6 Luna','OpenAI · бесплатная модель ChatGPT'],
   ['Gemini Flash-Lite','Google · бесплатная модель Gemini']
  ]]
@@ -429,7 +433,7 @@ const MODELS=[
 function icon(n,small=false){
  const z=small?18:28;
  if(n==='Core Max')return '<i class="lg" style="width:'+z+'px;height:'+z+'px"></i>';
- if(n==='Core Free')return '<i class="lg core-free-logo" style="width:'+z+'px;height:'+z+'px;filter:url(#logo-cutout) sepia(1) saturate(2.8) hue-rotate(350deg) brightness(1.08);mix-blend-mode:normal"></i>';
+ if(n==='Core Free')return '<i class="lg core-free-logo" style="width:'+z+'px;height:'+z+'px"></i>';
  if(n.startsWith('GPT-'))return '<img class="brand-model-logo" alt="ChatGPT" src="https://upload.wikimedia.org/wikipedia/commons/e/ef/ChatGPT-Logo.svg" style="width:'+z+'px;height:'+z+'px;object-fit:contain;filter:brightness(0) invert(1)">';
  if(n.startsWith('Gemini'))return '<img class="brand-model-logo" alt="Google Gemini" src="https://cdn.simpleicons.org/googlegemini/8E75B2" style="width:'+z+'px;height:'+z+'px;object-fit:contain">';
  return '<i class="lg" style="width:'+z+'px;height:'+z+'px"></i>';
