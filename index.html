@@ -164,22 +164,8 @@ svg{display:block}
 .pill::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 22px rgba(58,123,255,.22)}
 @keyframes ang{to{--ang:360deg}}
 
-/* ===== logo: water drop arrives ===== */
 .logo::before,.logo::after{content:"";position:absolute;left:50%;top:64px;width:128px;height:128px;margin:-64px 0 0 -64px;border-radius:50%;
  border:2px solid rgba(111,208,255,.6);box-shadow:0 0 18px rgba(58,123,255,.35),inset 0 0 18px rgba(58,123,255,.2);opacity:0;pointer-events:none}
-.logo.drop::before{animation:ripple 1.6s cubic-bezier(.2,.7,.3,1) .78s forwards}
-.logo.drop::after{animation:ripple 1.6s cubic-bezier(.2,.7,.3,1) 1.02s forwards}
-@keyframes ripple{from{opacity:.85;transform:scale(.75);border-width:3px}to{opacity:0;transform:scale(2.5);border-width:.5px}}
-.logo.drop .lg{transform-origin:50% 100%;animation:drop 1.9s both,dropFade .3s ease-out both}
-@keyframes dropFade{from{opacity:0}to{opacity:1}}
-@keyframes drop{
- 0%{transform:translateY(-62vh) scale(.3,.5);filter:blur(12px) drop-shadow(0 0 26px rgba(56,130,255,.35));animation-timing-function:cubic-bezier(.5,0,.9,.55)}
- 42%{transform:translateY(0) scale(.78,1.12);filter:blur(0) drop-shadow(0 0 40px rgba(90,184,255,.7));animation-timing-function:cubic-bezier(.2,.8,.3,1)}
- 54%{transform:translateY(0) scale(1.16,.84);filter:blur(0) drop-shadow(0 0 34px rgba(90,184,255,.55));animation-timing-function:cubic-bezier(.3,.6,.4,1)}
- 70%{transform:translateY(0) scale(.94,1.07);filter:blur(0) drop-shadow(0 0 28px rgba(56,130,255,.42));animation-timing-function:ease-in-out}
- 84%{transform:translateY(0) scale(1.03,.98);filter:blur(0) drop-shadow(0 0 26px rgba(56,130,255,.36));animation-timing-function:ease-in-out}
- 100%{transform:none;filter:blur(0) drop-shadow(0 0 26px rgba(56,130,255,.35))}
-}
 .logo.drop h1{animation:titleIn .9s var(--ease) 1s both}
 @keyframes titleIn{from{opacity:0;transform:translateY(10px);filter:blur(6px)}to{opacity:1;transform:none;filter:blur(0)}}
 
