@@ -31,10 +31,7 @@ svg{display:block}
 .circ{width:44px;height:44px;border-radius:50%;background:var(--btn);display:grid;place-items:center;flex:none;transition:transform .15s}
 .circ:active{transform:scale(.9)}
 .top{position:absolute;left:14px;right:14px;top:calc(env(safe-area-inset-top,0px) + 10px);display:flex;justify-content:space-between;transition:opacity .25s}
-.greeting{position:absolute;left:24px;right:24px;top:44%;transform:translateY(-50%);text-align:center;color:#fff;font-size:clamp(25px,7vw,32px);font-weight:800;letter-spacing:-.8px;line-height:1.18;text-wrap:balance;animation:greetingIn .7s cubic-bezier(.2,.9,.25,1) both;pointer-events:none}
-@keyframes greetingIn{from{opacity:0;transform:translateY(calc(-50% + 12px));filter:blur(5px)}to{opacity:1;transform:translateY(-50%);filter:blur(0)}}
-.kbopen .greeting{transform:translateY(calc(-50% - 12vh))}
-.dim .greeting,.dim .top{opacity:.45}
+.dim .top{opacity:.45}
 .comp{position:absolute;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);height:104px;pointer-events:none}
 .inp{width:100%;height:28px;background:none;border:0;outline:0;color:#fff;font:inherit;font-size:16px;caret-color:#fff;user-select:text;-webkit-user-select:text}
 .inp::placeholder{color:#6d6d72}
@@ -315,7 +312,7 @@ button:focus-visible{outline:2px solid #3a7bff;outline-offset:-2px}
 .dsearch{min-width:0}
 .seg button{font-size:13px;padding:0}
 </style>
-<!-- Cloudflare production deploy trigger: time-based greetings -->
+<!-- Cloudflare production deploy trigger: cleanup -->
 </head>
 <body>
 <div class="app" id="app">
@@ -325,8 +322,6 @@ button:focus-visible{outline:2px solid #3a7bff;outline-offset:-2px}
     <button class="circ" id="menuBtn" aria-label="Menu"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M3 7.5h14M3 12.5h14"/></svg></button>
     <button class="circ" id="toPrev" aria-label="Preview"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"><path d="M7 4.5v15l12-7.5z"/></svg></button>
   </div>
-
-  <div class="greeting" id="greeting" aria-live="polite"></div>
 
   <div class="msgs" id="msgs"></div>
 
@@ -513,20 +508,6 @@ $('shH').addEventListener('pointerup',e=>{if(y0===null)return;const d=e.clientY-
 $('toPrev').onclick=()=>{closeKb();$('chat').classList.add('out');$('prev').classList.add('in')};
 const back=()=>{$('chat').classList.remove('out');$('prev').classList.remove('in')};
 $('toChat').onclick=back;$('ask').onclick=()=>{openKb();back()};
-
-function setTimeGreeting(){
- const h=new Date().getHours();
- const phrases=h>=5&&h<12
-  ?['Доброе утро','С новым утром','Рад тебя видеть','Начнём этот день?']
-  :h>=12&&h<17
-  ?['Добрый день','Рад тебя видеть','Продолжим?','Готов к новым идеям?']
-  :h>=17&&h<23
-  ?['Добрый вечер','Хорошего вечера','Снова на связи','Чем займёмся сегодня?']
-  :['Доброй ночи','Поздний час — время идей','Не спится?','Я на связи'];
- const el=$('greeting');
- if(el) el.textContent=phrases[Math.floor(Math.random()*phrases.length)];
-}
-setTimeGreeting();
 
 /* toast */
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2000)}
