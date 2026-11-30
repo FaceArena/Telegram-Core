@@ -137,7 +137,12 @@ svg{display:block}
 .snd:active{transform:scale(.9)}
 .pill .snd{display:none;margin-right:14px;width:32px;height:32px}
 .pill .snd.on{display:grid}
+/* Keep voice on the left and send on the far right in both composer states. */
+.pill #mic1{order:1;margin-right:8px}
+.pill #snd1{order:2;margin-right:0}
 .rt{display:flex;align-items:center;gap:12px}
+.rt #mic2{order:1;margin-right:0}
+.rt #snd2{order:2}
 /* messages */
 .msgs{position:absolute;left:14px;right:14px;top:calc(env(safe-area-inset-top,0px) + 70px);bottom:calc(env(safe-area-inset-bottom,0px) + 130px);overflow-y:auto;display:flex;flex-direction:column;gap:8px;scrollbar-width:none}
 .msgs::-webkit-scrollbar{display:none}
