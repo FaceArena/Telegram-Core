@@ -296,17 +296,6 @@ button:focus-visible{outline:2px solid #3a7bff;outline-offset:-2px}
 #ssl .telegram-connection{padding:13px}
 #ssl .telegram-account-action{padding:11px 0 2px}
 .grp{scroll-margin-top:10px}
-.r.dis{opacity:.4;cursor:not-allowed}
-
-.r.dis{opacity:.4}
-.sgw{padding:12px}
-.seg{position:relative;display:grid;grid-template-columns:repeat(3,1fr);background:#0b0b0c;border-radius:14px;padding:3px}
-.seg .th{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/3);border-radius:11px;background:#3a3a3e;transform:translateX(calc(var(--i)*100%));transition:transform .34s var(--ease),background .3s}
-.seg[data-m=auto] .th{background:#3a5bff}
-.seg button{position:relative;z-index:1;height:42px;font-size:14px;font-weight:600;color:#8e8e93;transition:color .2s}
-.seg button.on{color:#fff}
-.sgd{font-size:13.5px;color:#8e8e93;line-height:1.3;margin:10px 4px 2px;transition:opacity .12s}
-.sgd.sw2{opacity:0}
 .lr{position:relative;padding:13px 16px;animation:dIn .35s var(--ease) both}
 .lr+.lr::before{content:"";position:absolute;left:16px;right:0;top:0;height:1px;background:#2a2a2c}
 .lr b{display:block;font-weight:400;font-size:15.5px;line-height:1.3;word-break:break-word}
@@ -546,7 +535,6 @@ try{
   ai=Math.max(0,Math.min(Number.isInteger(j.ai)?j.ai:0,accs.length-1));
   chats=Array.isArray(j.chats)?j.chats.filter(c=>c&&Array.isArray(c.m)&&typeof c.t==='string'&&Number.isFinite(Number(c.id))):[];
   logs=Array.isArray(j.logs)?j.logs.filter(l=>l&&typeof l.x==='string'&&Number.isFinite(Number(l.t))):[];
-  if(j.S&&j.S.mode===undefined&&j.S.ask===0)S.mode='auto';
  }
 }catch(_){try{localStorage.removeItem('tc')}catch(__){}}
 cur=S.model||cur;$('chipTx').textContent=cur;
@@ -604,9 +592,6 @@ function ask(t,v,cb,area){dialog(`<h4>${t}</h4><${area?'textarea':'input'} class
 
 /* ===== settings ===== */
 function exp(){const o={settings:S,accounts:accs.map(a=>({name:a.name,phone:a.phone,apiId:a.apiId})),chats,logs};const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o,null,1)],{type:'application/json'}));a.download='telegramcore-export.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
-const MODES=[['read','Чтение'],['confirm','Подтверждение'],['auto','Авто']];
-const MD={read:'Только просмотр.',confirm:'Спрашивает перед действием.',auto:'Действует сам в рамках разрешений.'};
-const lockd=k=>S.mode==='read'&&(['send','del','auto'].includes(k));
 function addLog(t){if(!S.log)return;logs.unshift({t:Date.now(),x:t});if(logs.length>200)logs.length=200;save();if($('lg').classList.contains('on'))renderLog();updMenu()}
 function updMenu(){
  const on=!!S.on,c=$('aiCard');if(!c)return;
@@ -617,8 +602,6 @@ function updMenu(){
  $('autoN').textContent=S.auto?'Вкл':'Выкл';$('logN').textContent=logs.length||'';
 }
 function sch(){const a=acc(),opt=(l,k,list)=>({l,v:S[k],f:()=>pick(l,list,S[k],x=>{S[k]=x;addLog(l+': '+x);commit()})});return[
- ['Режим ИИ',[{l:'Режим ИИ',seg:1}],'mode'],
-
  ['Что разрешено ИИ',[['Читать сообщения','read'],['Отправлять сообщения','send'],['Удалять сообщения','del'],['Чаты и группы','groups'],['Контакты','contacts'],['Файлы и медиа','media']].map(([l,k])=>({l,sw:'perm.'+k})),'perm'],
  ['Безопасность',[
   {l:'Не трогать секретные чаты',sw:'secret'},{l:'Спрашивать перед удалением',sw:'confDel'},
@@ -648,38 +631,21 @@ function renderSet(){
  $('ssl').innerHTML=prof+SC.map((g,gi)=>{
   const title=g[0]||'Управление аккаунтом';
   const rows=g[1].map((r,ri)=>{
-   if(r.seg){const i=Math.max(0,MODES.findIndex(m=>m[0]===S.mode));
-    return `<div class="sgw"><div class="seg" id="seg" data-m="${S.mode}" style="--i:${i}"><i class="th"></i>${MODES.map(m=>`<button data-sm="${m[0]}" class="${m[0]===S.mode?'on':''}">${m[1]}</button>`).join('')}</div><p class="sgd" id="sgd">${MD[S.mode]}</p></div>`}
-   const pk=r.sw&&r.sw.startsWith('perm.')?r.sw.slice(5):'',lk=(pk&&lockd(pk))||(r.sw==='auto'&&lockd('auto'));
-   return `<button class="r${r.red?' red':''}${lk?' dis':''}" data-g="${gi}" data-r="${ri}"${pk?` data-pk="${pk}"`:''}><b>${r.l}</b>${r.sw?`<i class="sw${gs(r.sw)&&!lk?' on':''}"></i>`:r.v!==undefined?`<em>${esc(r.v)}</em>${CH}`:''}</button>`
+   return `<button class="r${r.red?' red':''}" data-g="${gi}" data-r="${ri}"><b>${r.l}</b>${r.sw?`<i class="sw${gs(r.sw)?' on':''}"></i>`:r.v!==undefined?`<em>${esc(r.v)}</em>${CH}`:''}</button>`
   }).join('');
   const danger=g[0]==='';
   return `<section class="set-section${danger?' set-danger':''}"${g[2]?` data-gid="${g[2]}"`:''}><div class="set-heading">${title}</div><div class="gp set-card">${rows}</div></section>`
  }).join('')+'<p class="ver">ВЕРСИЯ 1.1.0</p>';
 }
-function setMode(m){
- if(!MODES.some(x=>x[0]===m)||S.mode===m)return;
- hap();S.mode=m;
- if(m==='read'&&S.auto){S.auto=0;addLog('Авто-ответ отключён в режиме чтения')}
- addLog('Режим ИИ: '+MODES.find(x=>x[0]===m)[1]);
- const sg=$('seg');if(sg){sg.dataset.m=m;sg.style.setProperty('--i',MODES.findIndex(x=>x[0]===m));sg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.sm===m))}
- const d=$('sgd');if(d){d.classList.add('sw2');setTimeout(()=>{d.textContent=MD[m];d.classList.remove('sw2')},120)}
- document.querySelectorAll('#ssl [data-pk]').forEach(el=>{const k=el.dataset.pk,lk=lockd(k);el.classList.toggle('dis',lk);el.querySelector('.sw').classList.toggle('on',!!S.perm[k]&&!lk)});
- save();updMenu();renderSet();
-}
 $('ssl').onclick=e=>{
  if(e.target.closest('[data-connect-telegram]')){hap();toast('Сервер авторизации Telegram ещё не подключён');return}
- const sb=e.target.closest('[data-sm]');if(sb){setMode(sb.dataset.sm);return}
  const b=e.target.closest('.r');if(!b)return;hap();
  if(b.dataset.g==='p'){ask('Имя аккаунта',acc().name,x=>{if(x){acc().name=x;commit()}});return}
  const r=SC[b.dataset.g][1][b.dataset.r];
  if(r.sw){
-  if(b.classList.contains('dis')){toast('В режиме «Чтение» это отключено');return}
-  if(r.sw==='auto'&&S.mode==='read'){toast('Сначала переключите режим ИИ');return}
   const v=gs(r.sw)?0:1;
   if(r.sw!=='log'&&r.sw!=='notif'&&r.sw!=='haptic')addLog((v?'Включено: ':'Выключено: ')+r.l);
   ss(r.sw,v);b.querySelector('.sw').classList.toggle('on',!!v);save();updMenu();
-  if(r.sw==='auto')renderSet();
   if(r.sw==='notif'&&v&&window.Notification&&Notification.permission==='default')Notification.requestPermission();
   return}
  if(r.f)r.f()};
