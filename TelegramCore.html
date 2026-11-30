@@ -745,6 +745,36 @@ document.addEventListener('touchend',e=>{
 },{passive:true});
 renderDrawer();
 
+/* Remove the opaque black matte from the embedded Core model PNG itself.
+   The browser creates a transparent PNG from the existing embedded source image. */
+(function makeCoreLogoTransparent(){
+ try{
+  const root=document.documentElement;
+  const raw=getComputedStyle(root).getPropertyValue('--logo').trim();
+  const match=raw.match(/^url\(["']?(data:image\/png;base64,[A-Za-z0-9+/=]+)["']?\)$/);
+  if(!match)return;
+  const img=new Image();
+  img.onload=()=>{
+   try{
+    const canvas=document.createElement('canvas');
+    canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});
+    ctx.drawImage(img,0,0);
+    const frame=ctx.getImageData(0,0,canvas.width,canvas.height);
+    const px=frame.data;
+    for(let i=0;i<px.length;i+=4){
+     const v=Math.max(px[i],px[i+1],px[i+2]);
+     if(v<=12){px[i+3]=0}
+     else if(v<58){px[i+3]=Math.round(px[i+3]*(v-12)/46)}
+    }
+    ctx.putImageData(frame,0,0);
+    root.style.setProperty('--logo','url("'+canvas.toDataURL('image/png')+'")');
+   }catch(err){console.warn('Core logo transparency processing failed',err)}
+  };
+  img.src=match[1];
+ }catch(err){console.warn('Core logo transparency setup failed',err)}
+})();
+
 /* attach */
 const file=$('file');
 const pickFile=e=>{e.stopPropagation();file.click()};
