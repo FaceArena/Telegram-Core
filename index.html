@@ -356,6 +356,36 @@ button:focus-visible{outline:2px solid #3a7bff;outline-offset:-2px}
 /* fixes */
 .dsearch{min-width:0}
 .seg button{font-size:13px;padding:0}
+
+/* Telegram Business control panel */
+.biz-card{padding:16px;margin-bottom:10px}
+.biz-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.biz-head b,.biz-subhead{font-size:14px;font-weight:650;color:#f5f5f7}
+.biz-head p,.biz-empty{margin:5px 0 0;color:#92929a;font-size:12px;line-height:1.45}
+.biz-label{display:block;margin:16px 0 7px;color:#a6a6ad;font-size:12px;font-weight:600}
+.biz-card .tc-field{margin:0;width:100%;height:46px}
+.biz-card select.tc-field{appearance:auto}
+.biz-card .biz-textarea{height:108px;min-height:108px;padding:12px;resize:vertical;line-height:1.45}
+.biz-card #bizSave{margin-top:14px}
+.biz-switch{position:relative;display:inline-flex;width:48px;height:28px;flex:none}
+.biz-switch input{position:absolute;opacity:0;width:1px;height:1px}
+.biz-switch span{position:absolute;inset:0;border-radius:20px;background:#414146;transition:.2s}
+.biz-switch span:after{content:"";position:absolute;width:22px;height:22px;left:3px;top:3px;border-radius:50%;background:#fff;transition:.2s}
+.biz-switch input:checked+span{background:#3478f6}
+.biz-switch input:checked+span:after{transform:translateX(20px)}
+.biz-subhead{padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.08)}
+.biz-list{display:flex;flex-direction:column}
+.biz-item{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:12px 0;text-align:left;border-bottom:1px solid rgba(255,255,255,.06);color:#eee}
+.biz-item:last-child{border-bottom:0}
+.biz-item b{display:block;font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.biz-item small{display:block;margin-top:4px;color:#8e8e95;font-size:11px;line-height:1.4;overflow-wrap:anywhere}
+.biz-actions{display:flex;gap:7px;flex:none}
+.biz-actions button{padding:8px 10px;border-radius:10px;background:#242427;color:#eee;font-size:11px}
+.biz-actions button.primary{background:#214d87}
+.biz-messages{padding-top:12px;max-height:320px;overflow:auto}
+.biz-message{max-width:88%;padding:10px 12px;margin:7px 0;border-radius:14px;background:#242427;color:#f1f1f4;font-size:12px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.biz-message.assistant{margin-left:auto;background:#17375d}
+.biz-back{padding:8px 0;color:#9bbfff;font-size:12px}
 </style>
 
 <style id="telegramcore-auth-style">
@@ -768,6 +798,20 @@ let SC=[];
 function renderSet(){
  const a=acc();SC=sch();
  const prof=`<section class="set-profile"><div class="gp set-card"><button class="r prof" data-g="p"><i class="av">${esc((a.name[0]||'?').toUpperCase())}</i><span><b>${esc(a.name)}</b><em>Локальный профиль</em></span>${CH}</button></div></section>`;
+ const businessPanel=`<section class="set-section tc-business-panel">
+ <div class="set-heading">Telegram Business · Ассистент</div>
+ <div class="gp set-card biz-card">
+  <div class="biz-head"><div><b>Управление ассистентом</b><p id="bizStatus">Проверяем подключение Business…</p></div><label class="biz-switch"><input id="bizEnabled" type="checkbox"><span></span></label></div>
+  <label class="biz-label" for="bizMode">Режим ответа</label>
+  <select id="bizMode" class="tc-field"><option value="auto">Автоматически отвечать</option><option value="approval">Сначала подтверждать ответ</option><option value="draft">Только готовить черновики</option></select>
+  <label class="biz-label" for="bizInstructions">Инструкции ассистенту</label>
+  <textarea id="bizInstructions" class="tc-field biz-textarea" maxlength="3000" placeholder="Например: отвечай кратко и вежливо, сначала уточняй детали заказа…"></textarea>
+  <button type="button" class="telegram-connect" id="bizSave">Сохранить настройки</button>
+  <div class="tc-error" id="bizError" role="status" aria-live="polite"></div>
+ </div>
+ <div class="gp set-card biz-card"><div class="biz-subhead">Ожидают подтверждения</div><div id="bizDrafts" class="biz-list"><p class="biz-empty">Загрузка…</p></div></div>
+ <div class="gp set-card biz-card"><div class="biz-subhead">Диалоги Business</div><div id="bizChats" class="biz-list"><p class="biz-empty">Загрузка…</p></div><div id="bizMessages" class="biz-messages" hidden></div></div>
+ </section>`;
  const telegramPanel=`<section class="set-section tc-telegram-panel"><div class="set-heading">Личный Telegram</div><div class="gp set-card telegram-connection">
  <div class="tc-status" id="tcTelegramStatus">Проверяем подключение…</div>
  <p class="telegram-connect-note">Подключи личный аккаунт, чтобы TelegramCore мог читать чаты и выполнять разрешённые действия. Код и пароль 2FA не сохраняются.</p>
@@ -794,15 +838,18 @@ function renderSet(){
  <button type="button" class="tc-disconnect" data-tc-action="disconnect" hidden>Отключить аккаунт</button>
  <div class="tc-error" id="tcTelegramError" role="status" aria-live="polite"></div>
  </div></section>`;
- $('ssl').innerHTML=prof+telegramPanel+SC.map((g,gi)=>{
+ $('ssl').innerHTML=prof+telegramPanel+businessPanel+SC.map((g,gi)=>{
   const title=g[0]||'Управление аккаунтом';
   const rows=g[1].map((r,ri)=>{
    return `<button class="r${r.red?' red':''}" data-g="${gi}" data-r="${ri}"><b>${r.l}</b>${r.sw?`<i class="sw${gs(r.sw)?' on':''}"></i>`:r.v!==undefined?`<em>${esc(r.v)}</em>${CH}`:''}</button>`
   }).join('');
   return `<section class="set-section"${g[2]?` data-gid="${g[2]}"`:''}><div class="set-heading">${title}</div><div class="gp set-card">${rows}</div></section>`
  }).join('')+'<p class="ver">ВЕРСИЯ 1.1.0</p>';
+ tcBusinessRefresh().catch(()=>{});
 }
 $('ssl').onclick=e=>{
+ const draftButton=e.target.closest('[data-biz-draft]');if(draftButton){tcBusinessDraftAction(draftButton.dataset.bizDraft,draftButton.dataset.action).catch(err=>tcBusinessMessage(err.detail||err.message,true));return}
+ const chatButton=e.target.closest('[data-biz-chat]');if(chatButton){tcBusinessOpenChat(chatButton.dataset.bizChat).catch(err=>tcBusinessMessage(err.detail||err.message,true));return}
  const methodButton=e.target.closest('[data-tc-method]');if(methodButton){tcTelegramMethod(methodButton.dataset.tcMethod);return}
  const tcButton=e.target.closest('[data-tc-action]');
  if(tcButton){e.preventDefault();tcTelegramAction(tcButton.dataset.tcAction);return}
@@ -854,6 +901,47 @@ async function tcRequest(path,method='GET',body){
  }
  return result;
 }
+async function tcBusinessRefresh(){
+ const status=$('bizStatus');if(!status)return;
+ try{
+  const [data,drafts,chats]=await Promise.all([
+   tcRequest('/v1/telegram/business/status'),
+   tcRequest('/v1/telegram/business/drafts'),
+   tcRequest('/v1/telegram/business/chats')
+  ]);
+  if(!data.connected){status.textContent='Business ещё не связан с аккаунтом TelegramCore. Проверь QR-подключение личного Telegram и переподключи ассистента в Telegram.';$('bizEnabled').checked=false;$('bizEnabled').disabled=true;$('bizSave').disabled=true;}
+  else{
+   $('bizEnabled').disabled=false;$('bizSave').disabled=false;
+   status.textContent=data.businessEnabled?(data.canReply?'Подключён · разрешены ответы':'Подключён, но Telegram не выдал право отвечать'):'Подключён, но Business выключен';
+   $('bizEnabled').checked=!!data.assistantEnabled;
+   $('bizMode').value=data.mode||'auto';$('bizInstructions').value=data.instructions||'';
+  }
+  $('bizDrafts').innerHTML=(drafts.drafts||[]).length?(drafts.drafts||[]).map(d=>`<div class="biz-item"><div><b>${esc(d.draft_text)}</b><small>Чат ${esc(d.chat_id)} · ${new Date(d.created_at).toLocaleString()}</small></div><div class="biz-actions"><button class="primary" data-biz-draft="${esc(d.id)}" data-action="approve">Отправить</button><button data-biz-draft="${esc(d.id)}" data-action="reject">Отклонить</button></div></div>`).join(''):'<p class="biz-empty">Нет ожидающих черновиков.</p>';
+  $('bizChats').innerHTML=(chats.chats||[]).length?(chats.chats||[]).map(c=>`<button class="biz-item" data-biz-chat="${esc(c.chat_id)}"><span><b>${esc(c.last_message||'Сообщение')}</b><small>${esc(c.chat_id)} · ${Number(c.message_count)||0} сообщений</small></span><small>${c.last_at?new Date(c.last_at).toLocaleString():''}</small></button>`).join(''):'<p class="biz-empty">Пока нет сохранённых Business-диалогов. Они появятся после первого обработанного сообщения.</p>';
+ }catch(err){status.textContent='Не удалось загрузить настройки Business';tcBusinessMessage(err.detail||err.message||'Ошибка загрузки',true);}
+}
+function tcBusinessMessage(message,isError=false){const el=$('bizError');if(el){el.textContent=message||'';el.classList.toggle('error',!!isError)}}
+async function tcBusinessSave(){
+ const button=$('bizSave');button.disabled=true;
+ try{
+  await tcRequest('/v1/telegram/business/settings','PUT',{assistantEnabled:$('bizEnabled').checked,mode:$('bizMode').value,instructions:$('bizInstructions').value});
+  tcBusinessMessage('Настройки сохранены на сервере.');await tcBusinessRefresh();
+ }catch(err){tcBusinessMessage(err.detail||err.message||'Не удалось сохранить настройки',true);}
+ finally{button.disabled=false;}
+}
+async function tcBusinessDraftAction(id,action){
+ await tcRequest('/v1/telegram/business/drafts/'+encodeURIComponent(id)+'/action','POST',{action});
+ tcBusinessMessage(action==='approve'?'Ответ отправлен.':'Черновик отклонён.');await tcBusinessRefresh();
+}
+async function tcBusinessOpenChat(chatId){
+ const data=await tcRequest('/v1/telegram/business/messages?chat_id='+encodeURIComponent(chatId));
+ const panel=$('bizMessages');panel.hidden=false;
+ panel.innerHTML='<button class="biz-back" id="bizBack">← Назад к диалогам</button>'+(data.messages||[]).map(m=>`<div class="biz-message ${m.role==='assistant'?'assistant':''}">${esc(m.message_text)}<small style="display:block;margin-top:5px;opacity:.55">${m.role==='assistant'?'Ассистент':'Клиент'} · ${new Date(m.created_at).toLocaleString()}</small></div>`).join('');
+ $('bizBack').onclick=()=>{panel.hidden=true;panel.innerHTML=''};
+ panel.scrollTop=panel.scrollHeight;
+}
+
+$('ssl').addEventListener('click',e=>{if(e.target.closest('#bizSave'))tcBusinessSave()});
 let tcTelegramBusy=false;
 function tcTelegramMessage(message,isError=false){
  const el=$('tcTelegramError');if(el){el.textContent=message||'';el.classList.toggle('error',!!isError)}
