@@ -757,7 +757,7 @@ function renderSet(){
  const telegramPanel=`<section class="set-section tc-telegram-panel"><div class="set-heading">Личный Telegram</div><div class="gp set-card telegram-connection">
  <div class="tc-status" id="tcTelegramStatus">Проверяем подключение…</div>
  <p class="telegram-connect-note">Подключи личный аккаунт, чтобы TelegramCore мог читать чаты и выполнять разрешённые действия. Код и пароль 2FA не сохраняются.</p>
- <div class="tc-auth-methods" role="tablist" aria-label="Способ входа">
+ <div id="tcTelegramMethodRow" class="tc-auth-methods" role="tablist" aria-label="Способ входа">
   <button type="button" class="tc-auth-tab active" data-tc-method="qr" role="tab" aria-selected="true">QR-код</button>
   <button type="button" class="tc-auth-tab" data-tc-method="phone" role="tab" aria-selected="false">По номеру</button>
  </div>
@@ -858,7 +858,7 @@ async function tcTelegramRefresh(){
   const data=await tcRequest('/v1/telegram/status');
   if(data.connected){
    status.textContent='Подключён'+(data.phoneLast4?' · •••• '+data.phoneLast4:'');
-   tcTelegramStopQrPoll();$('tcTelegramPhone').hidden=true;$('tcQrPanel').hidden=true;$('tcPhonePanel').hidden=true;$('tcTelegramCodeWrap').hidden=true;$('tcTelegramPasswordWrap').hidden=true;
+   tcTelegramStopQrPoll();$('tcTelegramPhone').hidden=true;$('tcQrPanel').hidden=true;$('tcPhonePanel').hidden=true;$('tcTelegramMethodRow').hidden=true;$('tcTelegramCodeWrap').hidden=true;$('tcTelegramPasswordWrap').hidden=true;
    $('tcTelegramStatus').classList.add('connected');
    $('ssl').querySelector('[data-tc-action="start"]').hidden=true;
    $('tcTelegramStatus').textContent='Личный Telegram подключён'+(data.phoneLast4?' · •••• '+data.phoneLast4:'');
@@ -866,7 +866,7 @@ async function tcTelegramRefresh(){
   }else{
    status.textContent='Не подключён';
    $('tcTelegramPhone').hidden=false;
-   $('tcTelegramMethodRow')?.removeAttribute('hidden');
+   $('tcTelegramMethodRow').hidden=false;
    $('ssl').querySelector('[data-tc-action="start"]').hidden=false;
    $('ssl').querySelector('[data-tc-action="disconnect"]').hidden=true;
    if(!$('tcPhonePanel').hidden)tcTelegramMethod('phone');else tcTelegramMethod('qr');
