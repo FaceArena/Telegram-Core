@@ -931,7 +931,7 @@ async function tcBusinessSave(){
 }
 async function tcBusinessDraftAction(id,action){
  if(action==='copy'){
-  const item=[...document.querySelectorAll('[data-biz-draft="'+CSS.escape(id)+'"]')].map(x=>x.closest('.biz-item')?.querySelector('b')?.textContent).find(Boolean)||'';
+  const item=[...document.querySelectorAll('[data-biz-draft]')].find(x=>x.dataset.bizDraft===id)?.closest('.biz-item')?.querySelector('b')?.textContent||'';
   if(!item)throw new Error('Черновик не найден');
   if(!navigator.clipboard?.writeText)throw new Error('Буфер обмена недоступен в этом браузере');
   await navigator.clipboard.writeText(item);tcBusinessMessage('Черновик скопирован. Он не будет отправлен автоматически.');return;
