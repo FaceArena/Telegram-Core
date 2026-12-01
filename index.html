@@ -840,7 +840,7 @@ async function tcTelegramRefresh(){
   }
  }catch(err){
   status.textContent='Не удалось проверить подключение';
-  tcTelegramMessage(err.message==='AUTH_REQUIRED'?'Создаём защищённую сессию. Обнови страницу через несколько секунд.':(err.detail||err.message),true);
+  tcTelegramMessage(err.message==='AUTH_REQUIRED'?'Нет сессии Supabase. Проверь, что в Authentication → Sign In / Providers включён Anonymous Sign-Ins.':(window.telegramCoreAuthError?.message||err.detail||err.message),true);
  }
 }
 async function tcTelegramAction(action){
