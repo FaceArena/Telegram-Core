@@ -612,7 +612,7 @@ try{
    if(!accs.length)accs=[newAcc('Мой аккаунт')];
   }
   ai=Math.max(0,Math.min(Number.isInteger(j.ai)?j.ai:0,accs.length-1));
-  chats=Array.isArray(j.chats)?j.chats.filter(c=>c&&Array.isArray(c.m)&&typeof c.t==='string'&&Number.isFinite(Number(c.id))).map(c=>({...c,m:c.m.filter(([role,text])=>!(role==='a'&&typeof text==='string'&&/сейчас я работаю в демо-режиме|скоро смогу отвечать по-настоящему/i.test(text)))})).filter(c=>c.m.length>0):[];
+  chats=Array.isArray(j.chats)?j.chats.filter(c=>c&&Array.isArray(c.m)&&typeof c.t==='string'&&Number.isFinite(Number(c.id))).map(c=>({...c,m:c.m.filter(entry=>Array.isArray(entry)&&!(typeof entry[1]==='string'&&/сейчас\s+я\s+работаю\s+в\s+демо-режиме|скоро\s+смогу\s+отвечать\s+по-настоящему/i.test(entry[1])))})).filter(c=>c.m.length>0):[];
   logs=Array.isArray(j.logs)?j.logs.filter(l=>l&&typeof l.x==='string'&&Number.isFinite(Number(l.t))):[];
  }
 }catch(_){try{localStorage.removeItem('tc')}catch(__){}}
