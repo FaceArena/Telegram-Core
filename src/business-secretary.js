@@ -268,13 +268,15 @@ export function registerBusinessSecretary(app, { rpc, runCloudflareAI, requireUs
       app.log.error('TELEGRAM_WEBHOOK_SECRET must contain 1-256 characters: A-Z, a-z, 0-9, _ or -');
       return { configured: false };
     }
+    // Validate the Bot API credential before changing webhook state. Never log the token.
+    const bot = await botApi('getMe');
     const result = await botApi('setWebhook', {
       url: webhookUrl,
       secret_token: secret,
       allowed_updates: ['message', 'business_connection', 'business_message', 'edited_business_message', 'deleted_business_messages'],
       drop_pending_updates: false
     });
-    app.log.info({ webhookUrl, result }, 'Telegram Business webhook configured');
+    app.log.info({ webhookUrl, botUsername: bot?.username || null, botId: bot?.id || null, result }, 'Telegram Business webhook configured');
     return { configured: true };
   }
 
