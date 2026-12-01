@@ -273,7 +273,7 @@ function requiredPermission(toolName) {
   if(['list_chats','read_messages','search_messages'].includes(toolName)) return 'read';
   if(toolName==='send_message') return 'send';
   if(toolName==='list_contacts') return 'contacts';
-  return null;
+  return '__deny__';
 }
 async function telegramConnected(userId) {
   try {
