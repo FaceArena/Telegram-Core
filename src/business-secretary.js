@@ -7,6 +7,7 @@ export function registerBusinessSecretary(app, { rpc, runCloudflareAI, requireUs
   const secret = String(webhookSecret || (token ? crypto.createHmac('sha256', token).update('TelegramCore business webhook v1').digest('hex') : '')).trim();
   const webhookUrl = String(process.env.TELEGRAM_BUSINESS_WEBHOOK_URL || DEFAULT_WEBHOOK_URL).trim();
   const inFlight = new Set();
+  const awaitingInstructions = new Set();
 
   function secretMatches(value) {
     const a = Buffer.from(String(value || ''));
@@ -149,7 +150,11 @@ export function registerBusinessSecretary(app, { rpc, runCloudflareAI, requireUs
   async function ownerSettings(telegramUserId) {
     const linked = await rpc('tc_bot_get_settings', { p_telegram_user_id: String(telegramUserId) });
     const business = await rpc('tc_business_get_settings_by_telegram_id', { p_telegram_user_id: String(telegramUserId) });
-    if (business?.[0]) return { ...linked?.[0], ...business[0], user_id: business[0].user_id };
+    if (business?.[0]) {
+      if (!linked?.[0]) await rpc('tc_bot_link_existing', { p_telegram_user_id: String(telegramUserId), p_user_id: business[0].user_id });
+      const refreshed = linked?.[0] ? linked : await rpc('tc_bot_get_settings', { p_telegram_user_id: String(telegramUserId) });
+      return { ...refreshed?.[0], ...business[0], user_id: business[0].user_id };
+    }
     if (linked?.[0]) return { ...linked[0], is_enabled: false, can_reply: false, mode: 'auto' };
     return null;
   }
@@ -225,6 +230,13 @@ export function registerBusinessSecretary(app, { rpc, runCloudflareAI, requireUs
       return sendControlMenu(chatId, fresh);
     }
     const settings = await ownerSettings(telegramUserId);
+    if (settings && awaitingInstructions.has(telegramUserId) && !text.startsWith('/')) {
+      awaitingInstructions.delete(telegramUserId);
+      await rpc('tc_bot_update_preferences', { p_user_id: settings.user_id, p_assistant_enabled: settings.assistant_enabled !== false,
+        p_instructions: text.slice(0, 3000), p_tone: settings.tone || 'natural',
+        p_response_length: settings.response_length || 'balanced', p_language: settings.language || 'auto' });
+      return botApi('sendMessage', { chat_id: chatId, text: '✅ Инструкции ИИ сохранены.' });
+    }
     if (!settings) {
       if (/^\\/(start|help|menu)(\\s|$)/i.test(text)) {
         await botApi('sendMessage', { chat_id: chatId, text: 'Чтобы привязать аккаунт без QR: открой TelegramCore → Настройки → Telegram-бот → Создать код привязки. Затем отправь сюда /link и 8 цифр из кабинета. Код действует 10 минут.' });
