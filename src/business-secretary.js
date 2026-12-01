@@ -4,7 +4,7 @@ const DEFAULT_WEBHOOK_URL = 'https://telegram-core-production.up.railway.app/v1/
 
 export function registerBusinessSecretary(app, { rpc, runCloudflareAI, requireUser, botToken, webhookSecret }) {
   const token = String(botToken || '').trim();
-  const secret = String(webhookSecret || '').trim();
+  const secret = String(webhookSecret || (token ? crypto.createHmac('sha256', token).update('TelegramCore business webhook v1').digest('hex') : '')).trim();
   const webhookUrl = String(process.env.TELEGRAM_BUSINESS_WEBHOOK_URL || DEFAULT_WEBHOOK_URL).trim();
   const inFlight = new Set();
 
@@ -172,7 +172,7 @@ export function registerBusinessSecretary(app, { rpc, runCloudflareAI, requireUs
 
   async function configureWebhook() {
     if (!token || !secret) {
-      app.log.warn('Telegram Business Secretary is disabled: set TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET in Railway');
+      app.log.warn('Telegram Business Secretary is disabled: set TELEGRAM_BOT_TOKEN in Railway');
       return { configured: false };
     }
     if (!/^[A-Za-z0-9_-]{1,256}$/.test(secret)) {
