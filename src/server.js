@@ -22,7 +22,7 @@ const key = Buffer.from(TELEGRAM_SESSION_ENCRYPTION_KEY,'hex');
 const apiId = Number(TELEGRAM_API_ID);
 if (!Number.isInteger(apiId) || apiId <= 0) throw new Error('TELEGRAM_API_ID must be a positive integer');
 
-const app = Fastify({ logger: true, bodyLimit: 16 * 1024 });
+const app = Fastify({ logger: true, bodyLimit: 128 * 1024 });
 const pending = new Map();
 const liveClients = new Map();
 const PENDING_TTL = 5 * 60 * 1000;
@@ -133,6 +133,7 @@ async function getTelegramClient(userId) {
   liveClients.set(userId,client);
   return client;
 }
+function isoDate(value) { const date=value instanceof Date?value:new Date(Number(value)*1000); return Number.isNaN(date.getTime())?null:date.toISOString(); }
 function safeText(value,max=4000) {
   return String(value??'').replace(/\u0000/g,'').slice(0,max);
 }
@@ -159,7 +160,7 @@ async function telegramTool(userId,name,args) {
     const messages=await client.getMessages(entity,{limit:Math.min(50,Math.max(1,Number(args.limit)||20))});
     return messages.map(m=>({
       id:String(m.id),
-      date:m.date?new Date(m.date*1000).toISOString():null,
+      date:m.date?isoDate(m.date):null,
       outgoing:!!m.out,
       senderId:m.senderId?String(m.senderId):null,
       text:safeText(m.message||'',3500),
@@ -271,7 +272,7 @@ app.get('/v1/telegram/contacts',async(request,reply)=>{
   catch(err){return reply.code(err.statusCode||502).send({error:safeText(err.message,200)});}
 });
 
-app.get('/health', async()=>({ok:true,service:'telegramcore-api',version:1}));
+app.get('/health', async()=>({ok:true,service:'telegramcore-api',version:2}));
 app.get('/v1/telegram/status', async(request,reply)=>{
   const user=await requireUser(request,reply); if(!user)return;
   try {
