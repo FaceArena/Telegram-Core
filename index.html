@@ -866,8 +866,10 @@ async function tcTelegramRefresh(){
   }else{
    status.textContent='Не подключён';
    $('tcTelegramPhone').hidden=false;
+   $('tcTelegramMethodRow')?.removeAttribute('hidden');
    $('ssl').querySelector('[data-tc-action="start"]').hidden=false;
    $('ssl').querySelector('[data-tc-action="disconnect"]').hidden=true;
+   if(!$('tcPhonePanel').hidden)tcTelegramMethod('phone');else tcTelegramMethod('qr');
   }
  }catch(err){
   status.textContent='Не удалось проверить подключение';
@@ -913,7 +915,7 @@ async function tcTelegramAction(action){
    tcTelegramMessage('Аккаунт отключён.');await tcTelegramRefresh();
   }
  }catch(err){
-  if(action==='qr-status'&&['AUTH_EXPIRED','AUTH_TOKEN_EXPIRED'].includes(err.message)){tcTelegramStopQrPoll();$('tcQrCode').innerHTML='';tcQrLastUrl='';tcTelegramMessage('Срок QR-входа истёк. Создай новый QR-код.',true);return}
+  if(action==='qr-status'&&(['AUTH_EXPIRED','AUTH_TOKEN_EXPIRED'].includes(err.message)||([400,401,403,410].includes(err.status)))){tcTelegramStopQrPoll();$('tcQrCode').innerHTML='';tcQrLastUrl='';tcTelegramMessage('QR-вход остановлен: '+(err.detail||err.message||'создай новый QR-код'),true);return}
   const messages={AUTH_REQUIRED:'Не удалось создать сессию TelegramCore. Проверь, включены ли анонимные входы в Supabase Auth.',INVALID_PHONE:'Проверь номер телефона и международный код.',AUTH_EXPIRED:'Время ожидания входа истекло. Запроси новый код.',PHONE_CODE_INVALID:'Неверный код подтверждения.',PHONE_CODE_EXPIRED:'Код подтверждения истёк.',SESSION_PASSWORD_NEEDED:'Нужен пароль двухэтапной аутентификации.',PASSWORD_HASH_INVALID:'Неверный пароль двухэтапной аутентификации.',INVALID_CODE:'Введите код из 4–8 цифр.',INVALID_PASSWORD:'Введите пароль двухэтапной аутентификации.',CODE_REQUIRED:'Сначала введите код подтверждения.',AUTH_IN_PROGRESS:'Предыдущий запрос ещё выполняется. Подождите несколько секунд.',PHONE_NUMBER_INVALID:'Telegram не принял номер телефона.',PHONE_NUMBER_FLOOD:'Слишком много попыток для этого номера. Попробуйте позже.',SESSION_SAVE_FAILED:'Telegram принял вход, но сервер не смог сохранить сессию. Нажмите «Подтвердить» ещё раз — новый код не нужен.',SERVER_MISCONFIGURED:'Сервер TelegramCore настроен неверно (ключ Supabase). Подробности в логах Railway.',AUTH_BACKEND_UNAVAILABLE:'Supabase временно недоступен. Попробуйте ещё раз.',TELEGRAM_REQUEST_FAILED:'Не удалось связаться с Telegram. Попробуйте ещё раз.'};
   tcTelegramMessage(messages[err.message]||err.detail||err.message||'Не удалось выполнить действие',true);
  }finally{tcTelegramBusy=false;buttons.forEach(b=>b.disabled=false)}
