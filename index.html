@@ -715,7 +715,7 @@ function updMenu(){
  $('autoN').textContent=S.auto?'Вкл':'Выкл';$('logN').textContent=logs.length||'';
 }
 function sch(){const opt=(l,k,list)=>({l,v:S[k],f:()=>pick(l,list,S[k],x=>{S[k]=x;addLog(l+': '+x);commit()})});const appRows=[{l:'Уведомления браузера',sw:'notif'},{l:'Записывать действия',sw:'log'}];if(typeof navigator!=='undefined'&&typeof navigator.vibrate==='function')appRows.push({l:'Тактильный отклик',sw:'haptic'});return[
- ['Что разрешено AI',[['Читать сообщения','read'],['Отправлять сообщения','send'],['Удалять сообщения','del'],['Чаты и группы','groups'],['Контакты','contacts'],['Файлы и медиа','media']].map(([l,k])=>({l,sw:'perm.'+k})),'perm'],
+ ['Что разрешено AI',[['Читать чаты и сообщения','read'],['Отправлять сообщения','send'],['Просматривать контакты','contacts']].map(([l,k])=>({l,sw:'perm.'+k})),'perm'],
  ['Безопасность',[
   {l:'Не трогать секретные чаты',sw:'secret'},{l:'Спрашивать перед удалением',sw:'confDel'},
   opt('Лимит действий','limit',['10 в час','30 в час','100 в час','Без лимита']),
@@ -775,6 +775,7 @@ $('ssl').onclick=e=>{
   const v=gs(r.sw)?0:1;
   if(r.sw!=='log'&&r.sw!=='haptic')addLog((v?'Включено: ':'Выключено: ')+r.l);
   ss(r.sw,v);b.querySelector('.sw').classList.toggle('on',!!v);save();updMenu();
+  if(r.sw.startsWith('perm.'))tcTelegramSavePermissions().catch(err=>tcTelegramMessage(err.detail||err.message||'Не удалось сохранить разрешения',true));
   return}
  if(r.f)r.f()};
 const closeSS=()=>document.querySelectorAll('.ss').forEach(e=>e.classList.remove('on'));
@@ -807,9 +808,21 @@ let tcTelegramBusy=false;
 function tcTelegramMessage(message,isError=false){
  const el=$('tcTelegramError');if(el){el.textContent=message||'';el.classList.toggle('error',!!isError)}
 }
+async function tcTelegramSavePermissions(){
+ const permissions={read:!!S.perm.read,send:!!S.perm.send,contacts:!!S.perm.contacts};
+ await tcRequest('/v1/telegram/permissions','PUT',{permissions});
+ tcTelegramMessage('Разрешения сохранены на сервере.');
+}
 async function tcTelegramRefresh(){
  const status=$('tcTelegramStatus');if(!status)return;
  try{
+  const permissionData=await tcRequest('/v1/telegram/permissions');
+  for(const key of ['read','send','contacts'])S.perm[key]=permissionData.permissions[key]?1:0;
+  save();
+  for(const [index,key] of ['read','send','contacts'].entries()){
+   const sw=$('ssl').querySelector('[data-g="0"][data-r="'+index+'"] .sw');
+   if(sw)sw.classList.toggle('on',!!S.perm[key]);
+  }
   const data=await tcRequest('/v1/telegram/status');
   if(data.connected){
    status.textContent='Подключён'+(data.phoneLast4?' · •••• '+data.phoneLast4:'');
