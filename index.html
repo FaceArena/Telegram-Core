@@ -770,11 +770,11 @@ function renderSet(){
  <div id="tcPhonePanel" hidden>
   <input id="tcTelegramPhone" class="tc-field" type="tel" inputmode="tel" autocomplete="tel" placeholder="+996 …" aria-label="Номер телефона">
   <button type="button" class="telegram-connect" data-tc-action="start">Получить код</button>
- </div>
- <div id="tcTelegramCodeWrap" hidden>
-  <input id="tcTelegramCode" class="tc-field" inputmode="numeric" autocomplete="one-time-code" placeholder="Код подтверждения" aria-label="Код подтверждения">
-  <button type="button" class="telegram-connect" data-tc-action="verify">Подтвердить код</button>
-  <button type="button" class="tc-qr-cancel" data-tc-action="resend" id="tcTelegramResend" hidden>Попробовать другой способ</button>
+  <div id="tcTelegramCodeWrap" hidden>
+   <input id="tcTelegramCode" class="tc-field" inputmode="numeric" autocomplete="one-time-code" placeholder="Код подтверждения" aria-label="Код подтверждения">
+   <button type="button" class="telegram-connect" data-tc-action="verify">Подтвердить код</button>
+   <button type="button" class="tc-qr-cancel" data-tc-action="resend" id="tcTelegramResend" hidden>Попробовать другой способ</button>
+  </div>
  </div>
  <div id="tcTelegramPasswordWrap" hidden><input id="tcTelegramPassword" class="tc-field" type="password" autocomplete="current-password" placeholder="Пароль двухэтапной аутентификации" aria-label="Пароль 2FA"><button type="button" class="telegram-connect" data-tc-action="password">Подтвердить пароль</button></div>
  <button type="button" class="tc-disconnect" data-tc-action="disconnect" hidden>Отключить аккаунт</button>
