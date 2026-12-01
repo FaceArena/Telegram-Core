@@ -5,6 +5,7 @@ import { TelegramClient } from 'telegram';
 import { StringSession } from 'telegram/sessions/index.js';
 import { Api } from 'telegram';
 import crypto from 'node:crypto';
+import { registerBusinessSecretary } from './business-secretary.js';
 
 const {
   PORT = 8080, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY,
@@ -771,6 +772,14 @@ app.delete('/v1/telegram/session', async(request,reply)=>{
   return {connected:false};
 });
 
+const businessSecretary = registerBusinessSecretary(app, {
+  rpc,
+  runCloudflareAI,
+  requireUser,
+  botToken: process.env.TELEGRAM_BOT_TOKEN,
+  webhookSecret: process.env.TELEGRAM_WEBHOOK_SECRET
+});
+
 const cleanup=setInterval(()=>{
   for(const [id,item] of pending) if(item.expiresAt<Date.now()&&!item.busy) dropPending(id);
 },30000);
@@ -782,3 +791,6 @@ app.addHook('onClose',async()=>{clearInterval(cleanup);for(const c of [...[...pe
   if(problem) app.log.error({problem},'Supabase server credentials are misconfigured: private Telegram session RPCs will fail with 403 service_role_required');
 }
 await app.listen({port:Number(PORT),host:'0.0.0.0'});
+await businessSecretary.configureWebhook().catch(err => {
+  app.log.error({ code: String(err?.message || 'WEBHOOK_SETUP_FAILED').slice(0, 120) }, 'Telegram Business webhook setup failed');
+});
