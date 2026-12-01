@@ -208,8 +208,12 @@ async function restoreClient(userId, row) {
   return p;
 }
 
-const GROQ_API_KEY = (process.env.GROQ_API_KEY || '').trim();
-const GROQ_MODEL = (process.env.GROQ_MODEL || '').trim() || 'llama-3.3-70b-versatile';
+const CLOUDFLARE_ACCOUNT_ID = (process.env.CLOUDFLARE_ACCOUNT_ID || '').trim();
+const CLOUDFLARE_API_TOKEN = (process.env.CLOUDFLARE_API_TOKEN || '').trim();
+const CLOUDFLARE_MODEL = (process.env.CLOUDFLARE_AI_MODEL || '').trim() || '@cf/zai-org/glm-4.7-flash';
+const CLOUDFLARE_AI_URL = CLOUDFLARE_ACCOUNT_ID
+  ? 'https://api.cloudflare.com/client/v4/accounts/' + encodeURIComponent(CLOUDFLARE_ACCOUNT_ID) + '/ai/v1/chat/completions'
+  : '';
 
 async function getTelegramClient(userId) {
   const live=liveClients.get(userId);
@@ -304,42 +308,42 @@ const TELEGRAM_AI_TOOLS = [
   {type:'function',function:{name:'send_message',description:'Send a Telegram message from the connected account. The account owner has explicitly enabled autonomous sending; send only when requested or clearly required by their instruction. Never send passwords, login codes or secrets.',parameters:{type:'object',properties:{chat:{type:'string'},message:{type:'string'}},required:['chat','message'],additionalProperties:false}}},
   {type:'function',function:{name:'list_contacts',description:'List Telegram contacts with limited identifying details.',parameters:{type:'object',properties:{},additionalProperties:false}}}
 ];
-const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
-const GROQ_TIMEOUT_MS = 30000;
+const CLOUDFLARE_AI_URL = 'https://api.cloudflare.com/openai/v1/chat/completions';
+const CLOUDFLARE_TIMEOUT_MS = 30000;
 const TOOL_NAMES = new Set(TELEGRAM_AI_TOOLS.map(t=>t.function.name));
 function aiError(status, code, detail, extra={}) {
   const err=new Error(code); err.aiStatus=status; err.aiCode=code; err.aiDetail=detail?safeText(detail,300):''; Object.assign(err,extra); return err;
 }
 function redact(text) {
   let out=safeText(text,600);
-  if(GROQ_API_KEY) out=out.split(GROQ_API_KEY).join('[redacted]');
+  if(CLOUDFLARE_API_TOKEN) out=out.split(CLOUDFLARE_API_TOKEN).join('[redacted]');
   return out.replace(/gsk_[A-Za-z0-9]+/g,'[redacted]');
 }
-async function runGroq(messages, withTools=false) {
-  const payload={model:GROQ_MODEL,messages,temperature:0.3,max_tokens:1800};
+async function runCloudflareAI(messages, withTools=false) {
+  const payload={model:CLOUDFLARE_MODEL,messages,temperature:0.3,max_tokens:1800};
   if(withTools){payload.tools=TELEGRAM_AI_TOOLS;payload.tool_choice='auto';}
   let response, raw;
   try {
-    response=await fetch(GROQ_URL,{
-      method:'POST',headers:{Authorization:'Bearer '+GROQ_API_KEY,'Content-Type':'application/json'},
-      body:JSON.stringify(payload),signal:AbortSignal.timeout(GROQ_TIMEOUT_MS)
+    response=await fetch(CLOUDFLARE_AI_URL,{
+      method:'POST',headers:{Authorization:'Bearer '+CLOUDFLARE_API_TOKEN,'Content-Type':'application/json'},
+      body:JSON.stringify(payload),signal:AbortSignal.timeout(CLOUDFLARE_TIMEOUT_MS)
     });
     raw=await response.text();
   } catch(err) {
-    if(err?.name==='TimeoutError'||err?.name==='AbortError') throw aiError(504,'AI_TIMEOUT','Groq не ответил за '+GROQ_TIMEOUT_MS/1000+' секунд');
-    throw aiError(502,'AI_NETWORK_ERROR','Не удалось связаться с Groq: '+redact(err?.cause?.code||err?.message||'network error'));
+    if(err?.name==='TimeoutError'||err?.name==='AbortError') throw aiError(504,'AI_TIMEOUT','Cloudflare AI не ответил за '+CLOUDFLARE_TIMEOUT_MS/1000+' секунд');
+    throw aiError(502,'AI_NETWORK_ERROR','Не удалось связаться с Cloudflare AI: '+redact(err?.cause?.code||err?.message||'network error'));
   }
   let data=null;
   try { data=raw?JSON.parse(raw):null; } catch { data=null; }
   if(!response.ok) {
     const st=response.status;
     const msg=redact(data?.error?.message||raw||'пустой ответ');
-    const detail='Groq HTTP '+st+': '+msg;
+    const detail='Cloudflare Workers AI HTTP '+st+': '+msg;
     const code=st===400?'AI_BAD_REQUEST':(st===401||st===403)?'AI_PROVIDER_AUTH_FAILED':st===404?'AI_MODEL_NOT_FOUND':st===429?'AI_RATE_LIMITED':st>=500?'AI_PROVIDER_UNAVAILABLE':'AI_REQUEST_FAILED';
     throw aiError(st===429?429:502,code,detail,{providerStatus:st,providerCode:safeText(data?.error?.code||data?.error?.type||'',100)});
   }
   const message=data?.choices?.[0]?.message;
-  if(!message||typeof message!=='object') throw aiError(502,'AI_INVALID_RESPONSE','Groq вернул ответ без choices[0].message',{providerStatus:response.status});
+  if(!message||typeof message!=='object') throw aiError(502,'AI_INVALID_RESPONSE','Cloudflare AI вернул ответ без choices[0].message',{providerStatus:response.status});
   return message;
 }
 async function getTelegramPermissions(userId) {
@@ -389,7 +393,7 @@ app.post('/v1/ai/chat', {config:{rateLimit:{max:12,timeWindow:'1 minute'}}}, asy
   const hasBearer=/^Bearer\s+.+$/i.test(request.headers.authorization||'');
   const user=hasBearer?await requireUser(request,reply):null;
   if(hasBearer&&!user)return;
-  if(!GROQ_API_KEY) return reply.code(503).send({error:'AI_PROVIDER_NOT_CONFIGURED',detail:'Переменная GROQ_API_KEY не задана на сервере.'});
+  if(!CLOUDFLARE_ACCOUNT_ID||!CLOUDFLARE_API_TOKEN) return reply.code(503).send({error:'AI_PROVIDER_NOT_CONFIGURED',detail:'На сервере не заданы CLOUDFLARE_ACCOUNT_ID и CLOUDFLARE_API_TOKEN.'});
   const input=Array.isArray(request.body?.messages)?request.body.messages:null;
   if(!input||input.length>40) return reply.code(400).send({error:'INVALID_MESSAGES'});
   const history=[];
@@ -405,12 +409,12 @@ app.post('/v1/ai/chat', {config:{rateLimit:{max:12,timeWindow:'1 minute'}}}, asy
   const messages=[{role:'system',content:buildSystemPrompt(withTools)},...trimmed];
   try {
     for(let turn=0;turn<6;turn++) {
-      const answer=await runGroq(messages,withTools);
+      const answer=await runCloudflareAI(messages,withTools);
       const calls=withTools&&Array.isArray(answer.tool_calls)?answer.tool_calls:[];
       if(!calls.length) {
         const content=safeText(answer.content||'',6000).trim();
-        if(!content) throw aiError(502,'AI_INVALID_RESPONSE','Groq вернул пустой ответ');
-        return {reply:content,model:GROQ_MODEL};
+        if(!content) throw aiError(502,'AI_INVALID_RESPONSE','Cloudflare AI вернул пустой ответ');
+        return {reply:content,model:CLOUDFLARE_MODEL};
       }
       messages.push({role:'assistant',content:answer.content??null,tool_calls:calls});
       for(const call of calls) {
@@ -428,10 +432,10 @@ app.post('/v1/ai/chat', {config:{rateLimit:{max:12,timeWindow:'1 minute'}}}, asy
         messages.push({role:'tool',tool_call_id:String(call?.id||''),content:JSON.stringify(result).slice(0,12000)});
       }
     }
-    return {reply:'Я выполнил несколько шагов, но достиг лимита действий за один запрос. Уточни, что продолжить.',model:GROQ_MODEL};
+    return {reply:'Я выполнил несколько шагов, но достиг лимита действий за один запрос. Уточни, что продолжить.',model:CLOUDFLARE_MODEL};
   } catch(err) {
     const status=err.aiStatus||502, code=err.aiCode||'AI_REQUEST_FAILED';
-    request.log.error({provider:'groq',model:GROQ_MODEL,code,httpStatus:err.providerStatus||null,providerCode:err.providerCode||null,message:redact(err.aiDetail||err.message)},'AI request failed');
+    request.log.error({provider:'cloudflare',model:CLOUDFLARE_MODEL,code,httpStatus:err.providerStatus||null,providerCode:err.providerCode||null,message:redact(err.aiDetail||err.message)},'AI request failed');
     return reply.code(status).send({error:code,detail:err.aiDetail||redact(err.message)});
   }
 });
