@@ -582,7 +582,14 @@ function telegramQrUrl(token) {
   return 'tg://login?token='+Buffer.from(token).toString('base64url');
 }
 async function exportTelegramQr(client) {
-  const result=await client.invoke(new Api.auth.ExportLoginToken({apiId,apiHash:TELEGRAM_API_HASH,exceptIds:[]}));
+  let result=await client.invoke(new Api.auth.ExportLoginToken({apiId,apiHash:TELEGRAM_API_HASH,exceptIds:[]}));
+  // Telegram may require the QR authorization request to continue on another DC.
+  // Handle this on the initial request too, not only during later polling.
+  if(result instanceof Api.auth.LoginTokenMigrateTo) {
+    await client._switchDC(result.dcId);
+    result=await client.invoke(new Api.auth.ImportLoginToken({token:result.token}));
+  }
+  if(result instanceof Api.auth.LoginTokenSuccess) return {connected:true};
   if(!(result instanceof Api.auth.LoginToken)) throw new Error('QR_LOGIN_UNEXPECTED_RESULT');
   return {qrUrl:telegramQrUrl(result.token),expiresAt:Number(result.expires)*1000};
 }
@@ -597,6 +604,11 @@ app.post('/v1/telegram/auth/qr/start',{config:{rateLimit:{max:4,timeWindow:'1 mi
   try{
     await client.connect();
     const qr=await exportTelegramQr(client);
+    if(qr.connected) {
+      const saved=await persistSession(user,client,'');
+      request.log.info('Telegram QR login completed immediately and session saved');
+      return {status:'CONNECTED',...saved};
+    }
     const item={client,stage:'qr',busy:false,expiresAt:Date.now()+PENDING_TTL,qrUrl:qr.qrUrl,qrExpiresAt:qr.expiresAt,qrUpdate:false,qrHandler:null,phone:''};
     item.qrHandler=update=>{if(update instanceof Api.UpdateLoginToken)item.qrUpdate=true;};
     client.addEventHandler(item.qrHandler);
