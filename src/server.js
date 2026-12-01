@@ -610,7 +610,15 @@ app.post('/v1/telegram/auth/qr/start',{config:{rateLimit:{max:4,timeWindow:'1 mi
       return {status:'CONNECTED',...saved};
     }
     const item={client,stage:'qr',busy:false,expiresAt:Date.now()+PENDING_TTL,qrUrl:qr.qrUrl,qrExpiresAt:qr.expiresAt,qrUpdate:false,qrHandler:null,phone:''};
-    item.qrHandler=update=>{if(update instanceof Api.UpdateLoginToken)item.qrUpdate=true;};
+    // GramJS can surface raw TL updates through different wrapper instances.
+    // Match the TL update by class name as well as instanceof so QR completion is never missed.
+    item.qrHandler=update=>{
+      const name=String(update?.className||update?.constructor?.name||'').toLowerCase().replace(/[^a-z]/g,'');
+      if(update instanceof Api.UpdateLoginToken || name.includes('updatelogintoken')) {
+        item.qrUpdate=true;
+        request.log.info({updateType:update?.className||update?.constructor?.name||'UpdateLoginToken'},'Telegram QR login update received');
+      }
+    };
     client.addEventHandler(item.qrHandler);
     pending.set(user.id,item);
     request.log.info({expiresAt:qr.expiresAt},'Telegram QR login started');
@@ -647,7 +655,10 @@ app.get('/v1/telegram/auth/qr/status',{config:{rateLimit:{max:40,timeWindow:'1 m
       await item.client._switchDC(result.dcId);
       result=await item.client.invoke(new Api.auth.ImportLoginToken({token:result.token}));
     }
-    if(result instanceof Api.auth.LoginTokenSuccess&&result.authorization instanceof Api.auth.Authorization){
+    const resultType=String(result?.className||result?.constructor?.name||'').toLowerCase().replace(/[^a-z]/g,'');
+    const isLoginSuccess=result instanceof Api.auth.LoginTokenSuccess || resultType.includes('logintokensuccess');
+    const hasAuthorization=result?.authorization instanceof Api.auth.Authorization || String(result?.authorization?.className||result?.authorization?.constructor?.name||'').toLowerCase().replace(/[^a-z]/g,'').includes('authorization');
+    if(isLoginSuccess&&hasAuthorization){
       item.stage='signed_in';
       item.expiresAt=Date.now()+PENDING_TTL;
       try{
@@ -659,7 +670,7 @@ app.get('/v1/telegram/auth/qr/status',{config:{rateLimit:{max:40,timeWindow:'1 m
         return reply.code(502).send({error:'SESSION_SAVE_FAILED',retry:true});
       }
     }
-    if(result instanceof Api.auth.LoginToken){
+    if(result instanceof Api.auth.LoginToken || resultType.includes('logintoken')){
       item.qrUrl=telegramQrUrl(result.token);
       item.qrExpiresAt=Number(result.expires)*1000;
       item.qrUpdate=false;
