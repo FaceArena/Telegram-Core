@@ -532,11 +532,12 @@ app.post('/v1/telegram/auth/start', {config:{rateLimit:{max:6,timeWindow:'1 minu
       deliveryType,
       nextDeliveryType,
       timeout:Number.isFinite(sent?.timeout)?sent.timeout:null,
+      resendAt:Number.isFinite(sent?.timeout)?Date.now()+sent.timeout*1000:null,
       phoneRegistered:typeof sent?.phoneRegistered==='boolean'?sent.phoneRegistered:null,
       hasPhoneCodeHash:!!sent?.phoneCodeHash
     };
     request.log.info(diagnostic,'Telegram auth code request accepted by Telegram API');
-    pending.set(user.id,{client,phone:normalized,phoneCodeHash:sent.phoneCodeHash,stage:'code',busy:false,expiresAt:Date.now()+PENDING_TTL});
+    pending.set(user.id,{client,phone:normalized,phoneCodeHash:sent.phoneCodeHash,stage:'code',busy:false,nextDeliveryType,resendAt:diagnostic.resendAt||0,expiresAt:Date.now()+PENDING_TTL});
     return {status:'CODE_SENT',...diagnostic,deliveryHint,expiresIn:300};
   } catch(err) {
     await disposeClient(client);
@@ -544,6 +545,37 @@ app.post('/v1/telegram/auth/start', {config:{rateLimit:{max:6,timeWindow:'1 minu
     const code=publicTelegramError(err);
     return reply.code(code==='TELEGRAM_REQUEST_FAILED'?502:400).send({error:code});
   }
+});
+
+app.post('/v1/telegram/auth/resend',{config:{rateLimit:{max:3,timeWindow:'1 minute'}}},async(request,reply)=>{
+  const user=await requireUser(request,reply);if(!user)return;
+  const item=pending.get(user.id);
+  if(!item||item.stage!=='code')return reply.code(410).send({error:'AUTH_EXPIRED'});
+  if(item.busy)return reply.code(409).send({error:'AUTH_IN_PROGRESS'});
+  if(!item.nextDeliveryType)return reply.code(409).send({error:'NO_ALTERNATE_DELIVERY'});
+  const waitMs=(item.resendAt||0)-Date.now();
+  if(waitMs>0)return reply.code(429).send({error:'RESEND_NOT_READY',detail:'Другой способ станет доступен через '+Math.ceil(waitMs/1000)+' сек.'});
+  item.busy=true;
+  try{
+    const sent=await item.client.invoke(new Api.auth.ResendCode({phoneNumber:item.phone,phoneCodeHash:item.phoneCodeHash}));
+    if(sent instanceof Api.auth.SentCodeSuccess){
+      const saved=await persistSession(user,item.client,item.phone);
+      return {status:'CONNECTED',...saved};
+    }
+    if(!sent?.phoneCodeHash)throw new Error('TELEGRAM_RESEND_INVALID_RESPONSE');
+    const tlName=value=>String(value?.className||value?.constructor?.className||value?.constructor?.name||'unknown');
+    item.phoneCodeHash=sent.phoneCodeHash;
+    item.nextDeliveryType=sent.nextType?tlName(sent.nextType):null;
+    item.resendAt=Number.isFinite(sent.timeout)?Date.now()+sent.timeout*1000:0;
+    item.expiresAt=Date.now()+PENDING_TTL;
+    const deliveryType=tlName(sent.type);
+    request.log.info({deliveryType,nextDeliveryType:item.nextDeliveryType,timeout:sent.timeout??null},'Telegram alternate code delivery requested');
+    return {status:'CODE_SENT',deliveryType,nextDeliveryType:item.nextDeliveryType,timeout:Number.isFinite(sent.timeout)?sent.timeout:null};
+  }catch(err){
+    const code=errorCode(err);
+    request.log.warn({code},'Telegram alternate code delivery failed');
+    return reply.code(400).send({error:publicTelegramError(err)});
+  }finally{item.busy=false;}
 });
 
 function telegramQrUrl(token) {
