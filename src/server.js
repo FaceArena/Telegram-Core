@@ -143,6 +143,13 @@ async function resolveTelegramEntity(client, ref) {
   return client.getEntity(value.startsWith('@')?value.slice(1):value);
 }
 async function telegramTool(userId,name,args) {
+  const permission=requiredPermission(name);
+  if(permission){
+    const permissions=await getTelegramPermissions(userId);
+    if(!permissions[permission]){
+      const err=new Error('TELEGRAM_PERMISSION_DENIED:'+permission);err.statusCode=403;throw err;
+    }
+  }
   const client=await getTelegramClient(userId);
   if(name==='list_chats') {
     const dialogs=await client.getDialogs({limit:Math.min(100,Math.max(1,Number(args.limit)||40))});
@@ -247,6 +254,27 @@ async function runGroq(messages, withTools=false) {
   if(!message||typeof message!=='object') throw aiError(502,'AI_INVALID_RESPONSE','Groq вернул ответ без choices[0].message',{providerStatus:response.status});
   return message;
 }
+async function getTelegramPermissions(userId) {
+  const rows=await supabase('/rest/v1/user_settings?user_id=eq.'+encodeURIComponent(userId)+'&select=preferences');
+  const saved=rows?.[0]?.preferences?.telegram_permissions||{};
+  return {read:saved.read===true,send:saved.send===true,contacts:saved.contacts===true};
+}
+async function saveTelegramPermissions(userId, permissions) {
+  const current=await supabase('/rest/v1/user_settings?user_id=eq.'+encodeURIComponent(userId)+'&select=preferences');
+  const preferences={...(current?.[0]?.preferences||{}),telegram_permissions:permissions};
+  await supabase('/rest/v1/user_settings?on_conflict=user_id',null,{
+    method:'POST',
+    headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
+    body:JSON.stringify({user_id:userId,preferences})
+  });
+  return permissions;
+}
+function requiredPermission(toolName) {
+  if(['list_chats','read_messages','search_messages'].includes(toolName)) return 'read';
+  if(toolName==='send_message') return 'send';
+  if(toolName==='list_contacts') return 'contacts';
+  return null;
+}
 async function telegramConnected(userId) {
   try {
     const rows=await rpc('tc_get_telegram_session',{p_user_id:userId});
@@ -318,6 +346,19 @@ app.post('/v1/ai/chat', {config:{rateLimit:{max:12,timeWindow:'1 minute'}}}, asy
     request.log.error({provider:'groq',model:GROQ_MODEL,code,httpStatus:err.providerStatus||null,providerCode:err.providerCode||null,message:redact(err.aiDetail||err.message)},'AI request failed');
     return reply.code(status).send({error:code,detail:err.aiDetail||redact(err.message)});
   }
+});
+app.get('/v1/telegram/permissions',async(request,reply)=>{
+  const user=await requireUser(request,reply);if(!user)return;
+  try{return {permissions:await getTelegramPermissions(user.id)};}
+  catch(err){request.log.error(err);return reply.code(502).send({error:'PERMISSIONS_READ_FAILED'});}
+});
+app.put('/v1/telegram/permissions',async(request,reply)=>{
+  const user=await requireUser(request,reply);if(!user)return;
+  const p=request.body?.permissions;
+  if(!p||typeof p!=='object'||Array.isArray(p))return reply.code(400).send({error:'INVALID_PERMISSIONS'});
+  const permissions={read:p.read===true,send:p.send===true,contacts:p.contacts===true};
+  try{return {permissions:await saveTelegramPermissions(user.id,permissions)};}
+  catch(err){request.log.error(err);return reply.code(502).send({error:'PERMISSIONS_SAVE_FAILED'});}
 });
 app.get('/v1/telegram/chats',async(request,reply)=>{
   const user=await requireUser(request,reply);if(!user)return;
