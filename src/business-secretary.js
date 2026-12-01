@@ -97,6 +97,13 @@ export function registerBusinessSecretary(app, { rpc, runCloudflareAI, requireUs
         { role: 'user', content: incomingText }
       ];
 
+      const estimatedTokens = Math.max(1, Math.ceil(messages.reduce((n, item) => n + String(item.content || '').length, 0) / 4));
+      const usage = await rpc('tc_bot_consume_ai_usage', { p_user_id: connection.user_id, p_tokens: estimatedTokens });
+      const meter = usage?.[0];
+      if (!meter?.allowed) {
+        await botApi('sendMessage', { chat_id: connection.telegram_user_id, text: 'Дневной лимит ИИ TelegramCore исчерпан. Запросы: ' + meter?.requests_used + '/' + meter?.daily_requests + ', оценка токенов: ' + meter?.tokens_used + '/' + meter?.daily_tokens + '. Измени лимит в меню бота или дождись сброса в 00:00 UTC.' }).catch(() => {});
+        return;
+      }
       const answer = await runCloudflareAI(messages, false);
       const replyText = String(answer?.content || '').trim().slice(0, 3900);
       if (!replyText) throw new Error('BUSINESS_AI_EMPTY_REPLY');
