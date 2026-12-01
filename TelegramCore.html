@@ -332,6 +332,19 @@ button:focus-visible{outline:2px solid #3a7bff;outline-offset:-2px}
 .dsearch{min-width:0}
 .seg button{font-size:13px;padding:0}
 </style>
+
+<style id="telegramcore-auth-style">
+#tc-auth-gate{position:fixed;inset:0;z-index:999999;background:#050505;display:flex;align-items:center;justify-content:center;padding:24px;color:#fff;font-family:Manrope,Arial,sans-serif}
+#tc-auth-gate[hidden]{display:none}
+#tc-auth-gate .tc-auth-card{width:min(100%,390px);text-align:center}
+#tc-auth-gate .tc-auth-mark{width:58px;height:58px;border:1px solid #292929;border-radius:19px;display:grid;place-items:center;margin:0 auto 28px;background:#101010}
+#tc-auth-gate h1{font-family:Unbounded,Manrope,sans-serif;font-size:23px;letter-spacing:-1px;margin:0 0 10px}
+#tc-auth-gate .tc-auth-sub{color:#929292;font-size:14px;line-height:1.6;margin:0 auto 28px;max-width:310px}
+#tc-auth-gate button{width:100%;height:54px;border:0;border-radius:15px;background:#fff;color:#080808;font:700 15px Manrope,Arial,sans-serif;display:flex;align-items:center;justify-content:center;gap:11px;cursor:pointer}
+#tc-auth-gate button:disabled{opacity:.55;cursor:wait}
+#tc-auth-gate .tc-auth-error{min-height:20px;color:#ff7777;font-size:12px;line-height:1.5;margin:14px 0 0;overflow-wrap:anywhere}
+#tc-auth-gate .tc-auth-foot{font-size:11px;color:#666;margin-top:26px}
+</style>
 </head>
 <body>
 <div class="app" id="app">
@@ -808,6 +821,60 @@ $('shareBtn').onclick=async()=>{
 };
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeDlg();closeSS();closeDrawer();closeSheet();closeKb()}});
 </script>
+
+<div id="tc-auth-gate" role="dialog" aria-modal="true" aria-labelledby="tc-auth-title">
+ <div class="tc-auth-card">
+  <div class="tc-auth-mark" aria-hidden="true"><svg width="29" height="29" viewBox="0 0 24 24" fill="none"><path d="M21.4 4.6 18.2 19c-.24 1.02-.86 1.27-1.74.79l-4.8-3.54-2.32 2.23c-.26.26-.48.48-.98.48l.35-4.9 8.92-8.06c.39-.35-.08-.55-.6-.2L6.01 12.9l-4.7-1.47c-1.02-.32-1.04-1.02.21-1.51L19.9 3.1c.86-.31 1.61.21 1.5 1.5Z" fill="currentColor"/></svg></div>
+  <h1 id="tc-auth-title">Вход в TelegramCore</h1>
+  <p class="tc-auth-sub">Войдите через Telegram. Аккаунт TelegramCore создастся автоматически при первом входе.</p>
+  <button id="tc-auth-login" type="button"><svg width="19" height="19" viewBox="0 0 24 24" fill="none"><path d="M21.4 4.6 18.2 19c-.24 1.02-.86 1.27-1.74.79l-4.8-3.54-2.32 2.23c-.26.26-.48.48-.98.48l.35-4.9 8.92-8.06c.39-.35-.08-.55-.6-.2L6.01 12.9l-4.7-1.47c-1.02-.32-1.04-1.02.21-1.51L19.9 3.1c.86-.31 1.61.21 1.5 1.5Z" fill="currentColor"/></svg> Продолжить через Telegram</button>
+  <p id="tc-auth-error" class="tc-auth-error" role="status"></p>
+  <p class="tc-auth-foot">Без почты и пароля</p>
+ </div>
+</div>
+<script type="module" id="telegramcore-auth">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+const SUPABASE_URL='https://rlerfecncftpcztyljxq.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY='sb_publishable_OMOglgTF7qnaeWTspElpYA_FFK3zcvt';
+const supabase=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{
+ auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce'}
+});
+const gate=document.getElementById('tc-auth-gate');
+const login=document.getElementById('tc-auth-login');
+const error=document.getElementById('tc-auth-error');
+function setAuthenticated(session){
+ const ok=!!session?.user;
+ gate.hidden=ok;
+ document.documentElement.classList.toggle('tc-authenticated',ok);
+ document.body.style.overflow=ok?'':'hidden';
+ window.telegramCoreAuth={supabase,session,user:session?.user||null};
+}
+login.addEventListener('click',async()=>{
+ login.disabled=true;error.textContent='Открываем Telegram…';
+ try{
+  const {error:authError}=await supabase.auth.signInWithOAuth({
+   provider:'custom:telegram',
+   options:{redirectTo:window.location.origin+window.location.pathname,scopes:'openid profile'}
+  });
+  if(authError)throw authError;
+ }catch(e){
+  error.textContent=e?.message||'Не удалось начать вход. Проверьте настройку Telegram в Supabase.';
+  login.disabled=false;
+ }
+});
+(async()=>{
+ try{
+  const {data,error:sessionError}=await supabase.auth.getSession();
+  if(sessionError)throw sessionError;
+  setAuthenticated(data.session);
+ }catch(e){
+  error.textContent='Ошибка проверки сессии: '+(e?.message||'неизвестная ошибка');
+  gate.hidden=false;
+ }
+})();
+supabase.auth.onAuthStateChange((_event,session)=>setAuthenticated(session));
+</script>
+
 </body>
 <!-- Cloudflare Pages production rebuild -->
 </html>
