@@ -967,7 +967,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL='https://rlerfecncftpcztyljxq.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_OMOglgTF7qnaeWTspElpYA_FFK3zcvt';
 const supabase=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{
- auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,flowType:'pkce'}
+ auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce'}
 });
 const gate=document.getElementById('tc-auth-gate');
 const login=document.getElementById('tc-auth-login');
@@ -1007,22 +1007,19 @@ login.addEventListener('click',async()=>{
  try{
   const params=new URLSearchParams(window.location.search);
   const providerError=params.get('error_description')||params.get('error');
-  const code=params.get('code');
   if(providerError){
    history.replaceState({},document.title,window.location.pathname+window.location.hash);
    throw new Error(providerError);
   }
-  if(code){
-   error.textContent='Завершаем вход…';
-   const {data,error:exchangeError}=await supabase.auth.exchangeCodeForSession(code);
-   if(exchangeError)throw exchangeError;
-   history.replaceState({},document.title,window.location.pathname+window.location.hash);
-   if(!data.session?.user)throw new Error('Telegram вернул код, но Supabase не создал сессию.');
-   setAuthenticated(data.session);
-   return;
-  }
+  // Let supabase-js handle the PKCE callback and exchange the code
+  // using the verifier stored when sign-in was initiated.
+  const {error:initError}=await supabase.auth.initialize();
+  if(initError)throw initError;
   const {data,error:sessionError}=await supabase.auth.getSession();
   if(sessionError)throw sessionError;
+  if(new URLSearchParams(window.location.search).has('code')){
+   history.replaceState({},document.title,window.location.pathname+window.location.hash);
+  }
   setAuthenticated(data.session);
  }catch(e){
   showAuthError('Ошибка входа: '+(e?.message||'неизвестная ошибка'));
