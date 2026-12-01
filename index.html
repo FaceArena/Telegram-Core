@@ -48,11 +48,12 @@ svg{display:block}
 .kbopen .logo{transform:translateY(-12vh)}
 .dim .logo,.dim .top{opacity:.45}
 .comp{position:absolute;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);height:104px;pointer-events:none}
-.inp{display:block;width:100%;height:28px;min-height:28px;max-height:40vh;overflow-y:hidden;overflow-x:hidden;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.35;padding:0;background:none;border:0;border-radius:0;outline:0;color:#fff;font:inherit;font-size:16px;caret-color:#fff;resize:none;user-select:text;-webkit-user-select:text}
+.inp{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;height:28px;min-height:28px;max-height:40vh;overflow-y:hidden;overflow-x:hidden;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;line-height:1.35;padding:0;background:none;border:0;border-radius:0;outline:0;color:#fff;font:inherit;font-size:16px;caret-color:#fff;resize:none;user-select:text;-webkit-user-select:text}
 .inp::placeholder{color:#6d6d72}
 .bar{position:absolute;left:0;right:0;bottom:0;height:44px;display:flex;gap:10px;pointer-events:auto;transition:opacity .12s,transform var(--t) var(--ease)}
-.pill{flex:1;height:44px;border-radius:22px;background:var(--card);display:flex;align-items:center;padding:0 14px;color:var(--mut);font-size:16px}
-.pill span{flex:1}
+.pill{flex:1 1 0%;min-width:0;max-width:100%;height:44px;border-radius:22px;background:var(--card);display:flex;align-items:center;padding:0 14px;color:var(--mut);font-size:16px;overflow:hidden}
+.pill span{flex:1 1 0%;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:break-word;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:17px;max-height:34px}
+.pill .mi,.pill .snd{flex:0 0 32px;min-width:32px}
 .mi{width:32px;height:32px;margin-right:-8px;display:grid;place-items:center;flex:none}
 .inf{display:grid;place-items:center;padding:8px;margin:-8px;cursor:pointer}
 .kbopen .bar{opacity:0;pointer-events:none;transform:scale(.97)}
