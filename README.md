@@ -46,7 +46,7 @@ When this variable is present, the server automatically configures the Telegram 
 
 The webhook secret is derived server-side from the bot token unless `TELEGRAM_WEBHOOK_SECRET` is explicitly configured. The feature uses the existing Cloudflare Workers AI provider and only sends replies when Telegram grants the connected business account the `can_reply` right.
 
-The Telegram account must also be linked to the corresponding TelegramCore user through the app's existing QR/MTProto connection. The Business connection is stored separately from the personal MTProto session.
+The bot can be linked without QR/MTProto: in TelegramCore Settings generate a one-time pairing code, then send `/link 12345678` to the bot. The code expires after 10 minutes and is stored only as a SHA-256 hash. Telegram Business connections are matched to this bot pairing. QR/phone MTProto login remains optional and is only needed for personal-account Telegram tools in the web app.
 
 
 ## Telegram Business control panel
@@ -59,3 +59,18 @@ The Settings screen includes a Business assistant panel for:
 - approving or rejecting generated drafts.
 
 Apply all migrations in `supabase/migrations/`. The Business control API is authenticated with the user's Supabase session and all conversation/draft queries are scoped to the signed-in TelegramCore user. The bot token is validated with Bot API `getMe` before `setWebhook`; logs include only the bot username/ID and Telegram's error description, never the token.
+
+
+## Telegram bot AI and controls
+
+The bot exposes only `/start` in its command list. After pairing, send ordinary text to chat with Cloudflare Workers AI. The inline menu controls:
+- assistant enable/disable;
+- Business reply mode (automatic, approval, draft);
+- tone, answer length, and language;
+- owner instructions;
+- pending draft approval/rejection;
+- daily request and estimated-token limits.
+
+Default daily limits are 100 AI requests and 50,000 estimated input tokens. Limits can be selected in the bot menu (50/25k, 100/50k, 250/100k, 500/250k). Usage counters reset at 00:00 UTC. Token accounting is an estimate based on prompt and conversation input length, not provider-billed token telemetry. Bot conversations are stored server-side with a rolling 20-message cap per Telegram chat.
+
+Apply all migrations in `supabase/migrations/` before deploying the backend. The pairing flow requires the `telegram_bot_pairing_and_ai_limits`, `telegram_bot_ai_preferences`, `telegram_bot_link_existing_business_owner`, `telegram_bot_ai_chat_history`, and `business_link_via_bot_pairing` migrations (along with the earlier Business migrations).
