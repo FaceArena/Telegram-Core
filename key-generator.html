@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TelegramCore — генератор ключа</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#050505;color:#f5f5f5;font:16px -apple-system,BlinkMacSystemFont,sans-serif;display:grid;place-items:center;padding:24px}.panel{width:min(100%,480px);background:#111;border:1px solid #292929;border-radius:20px;padding:24px}h1{font-size:22px;margin:0 0 10px}p{color:#aaa;line-height:1.5}.key{overflow-wrap:anywhere;background:#080808;border:1px solid #333;border-radius:12px;padding:14px;font:14px ui-monospace,monospace;letter-spacing:.5px;user-select:all;margin:18px 0}.actions{display:flex;gap:10px;flex-wrap:wrap}button{border:0;border-radius:10px;padding:13px 16px;background:#fff;color:#000;font-weight:700;font-size:14px}button.secondary{background:#262626;color:#fff}.note{font-size:12px;color:#888;margin-top:16px}
+</style>
+</head>
+<body>
+<main class="panel">
+<h1>Ключ шифрования TelegramCore</h1>
+<p>Ключ создаётся прямо в этом браузере. Он не отправляется на GitHub и никуда не передаётся.</p>
+<div id="key" class="key">Нажми «Сгенерировать»</div>
+<div class="actions">
+<button id="generate">Сгенерировать</button>
+<button id="copy" class="secondary" disabled>Копировать</button>
+</div>
+<p class="note">Будет создано 32 случайных байта (64 hex-символа). Сохрани ключ в Railway как TELEGRAM_SESSION_ENCRYPTION_KEY. Не публикуй его и не меняй после сохранения сессий.</p>
+</main>
+<script>
+let value="";
+const out=document.getElementById("key"),copy=document.getElementById("copy");
+document.getElementById("generate").addEventListener("click",()=>{
+ const bytes=new Uint8Array(32);
+ crypto.getRandomValues(bytes);
+ value=Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
+ out.textContent=value;copy.disabled=false;
+});
+copy.addEventListener("click",async()=>{
+ if(!value)return;
+ try{await navigator.clipboard.writeText(value);copy.textContent="Скопировано";}catch{copy.textContent="Выдели ключ и скопируй";}
+});
+</script>
+</body>
+</html>
