@@ -322,6 +322,14 @@ button:focus-visible{outline:2px solid #3a7bff;outline-offset:-2px}
 #ssl .telegram-connect svg{width:21px;height:21px;flex:none;opacity:.96}
 #ssl .telegram-connect-note{margin:9px 3px 2px;color:#777b84;font-size:12px;line-height:1.45;text-align:center}
 #ssl .telegram-connection{padding:13px}
+#ssl .tc-telegram-panel .tc-status{font-size:14px;color:#f2f2f7;font-weight:600;padding:3px 2px}
+#ssl .tc-telegram-panel .tc-status.connected{color:#69d99b}
+#ssl .tc-telegram-panel .tc-field{display:block;width:100%;height:48px;margin:10px 0;padding:0 14px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.28);color:#fff;font:inherit;outline:none}
+#ssl .tc-telegram-panel .tc-field:focus{border-color:rgba(112,158,255,.65)}
+#ssl .tc-telegram-panel .tc-disconnect{width:100%;padding:13px;margin-top:8px;color:#ff7772;border-radius:12px;background:rgba(255,69,58,.09)}
+#ssl .tc-telegram-panel .tc-error{min-height:0;margin-top:8px;color:#b7c8e8;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+#ssl .tc-telegram-panel .tc-error.error{color:#ff8b85}
+#ssl .tc-telegram-panel button:disabled{opacity:.5}
 #ssl .telegram-account-action{padding:8px 0 0}
 .grp{scroll-margin-top:10px}
 .lr{position:relative;padding:13px 16px;animation:dIn .35s var(--ease) both}
@@ -731,7 +739,17 @@ let SC=[];
 function renderSet(){
  const a=acc();SC=sch();
  const prof=`<section class="set-profile"><div class="gp set-card"><button class="r prof" data-g="p"><i class="av">${esc((a.name[0]||'?').toUpperCase())}</i><span><b>${esc(a.name)}</b><em>Локальный профиль</em></span>${CH}</button></div></section>`;
- $('ssl').innerHTML=prof+SC.map((g,gi)=>{
+ const telegramPanel=`<section class="set-section tc-telegram-panel"><div class="set-heading">Личный Telegram</div><div class="gp set-card telegram-connection">
+ <div class="tc-status" id="tcTelegramStatus">Проверяем подключение…</div>
+ <p class="telegram-connect-note">Подключи личный аккаунт, чтобы TelegramCore мог читать чаты и выполнять разрешённые действия. Код и пароль 2FA не сохраняются.</p>
+ <input id="tcTelegramPhone" class="tc-field" type="tel" inputmode="tel" autocomplete="tel" placeholder="+996 …" aria-label="Номер телефона">
+ <button type="button" class="telegram-connect" data-tc-action="start">Отправить код Telegram</button>
+ <div id="tcTelegramCodeWrap" hidden><input id="tcTelegramCode" class="tc-field" inputmode="numeric" autocomplete="one-time-code" placeholder="Код из Telegram" aria-label="Код подтверждения"><button type="button" class="telegram-connect" data-tc-action="verify">Подтвердить код</button></div>
+ <div id="tcTelegramPasswordWrap" hidden><input id="tcTelegramPassword" class="tc-field" type="password" autocomplete="current-password" placeholder="Пароль двухэтапной аутентификации" aria-label="Пароль 2FA"><button type="button" class="telegram-connect" data-tc-action="password">Подтвердить пароль</button></div>
+ <button type="button" class="tc-disconnect" data-tc-action="disconnect" hidden>Отключить аккаунт</button>
+ <div class="tc-error" id="tcTelegramError" role="status" aria-live="polite"></div>
+ </div></section>`;
+ $('ssl').innerHTML=prof+telegramPanel+SC.map((g,gi)=>{
   const title=g[0]||'Управление аккаунтом';
   const rows=g[1].map((r,ri)=>{
    return `<button class="r${r.red?' red':''}" data-g="${gi}" data-r="${ri}"><b>${r.l}</b>${r.sw?`<i class="sw${gs(r.sw)?' on':''}"></i>`:r.v!==undefined?`<em>${esc(r.v)}</em>${CH}`:''}</button>`
@@ -740,6 +758,8 @@ function renderSet(){
  }).join('')+'<p class="ver">ВЕРСИЯ 1.1.0</p>';
 }
 $('ssl').onclick=e=>{
+ const tcButton=e.target.closest('[data-tc-action]');
+ if(tcButton){e.preventDefault();tcTelegramAction(tcButton.dataset.tcAction);return}
  const b=e.target.closest('.r');if(!b)return;hap();
  if(b.dataset.g==='p'){ask('Имя аккаунта',acc().name,x=>{if(x){acc().name=x;commit()}});return}
  const r=SC[b.dataset.g][1][b.dataset.r];
@@ -760,6 +780,7 @@ $('ssl').onclick=e=>{
 const closeSS=()=>document.querySelectorAll('.ss').forEach(e=>e.classList.remove('on'));
 const TC_API=String(window.TELEGRAM_CORE_API_URL||'').replace(/\/+$/,'');
 async function tcRequest(path,method='GET',body){
+ if(window.telegramCoreAuthReady) await window.telegramCoreAuthReady;
  const auth=window.telegramCoreAuth;
  let token=auth?.session?.access_token||null;
  if(auth?.supabase){
@@ -781,6 +802,63 @@ async function tcRequest(path,method='GET',body){
   throw error;
  }
  return result;
+}
+let tcTelegramBusy=false;
+function tcTelegramMessage(message,isError=false){
+ const el=$('tcTelegramError');if(el){el.textContent=message||'';el.classList.toggle('error',!!isError)}
+}
+async function tcTelegramRefresh(){
+ const status=$('tcTelegramStatus');if(!status)return;
+ try{
+  const data=await tcRequest('/v1/telegram/status');
+  if(data.connected){
+   status.textContent='Подключён'+(data.phoneLast4?' · •••• '+data.phoneLast4:'');
+   $('tcTelegramPhone').hidden=true;
+   $('tcTelegramCodeWrap').hidden=true;$('tcTelegramPasswordWrap').hidden=true;
+   $('tcTelegramStatus').classList.add('connected');
+   $('ssl').querySelector('[data-tc-action="start"]').hidden=true;
+   $('tcTelegramStatus').textContent='Личный Telegram подключён'+(data.phoneLast4?' · •••• '+data.phoneLast4:'');
+   $('ssl').querySelector('[data-tc-action="disconnect"]').hidden=false;
+  }else{
+   status.textContent='Не подключён';
+   $('tcTelegramPhone').hidden=false;
+   $('ssl').querySelector('[data-tc-action="start"]').hidden=false;
+   $('ssl').querySelector('[data-tc-action="disconnect"]').hidden=true;
+  }
+ }catch(err){
+  status.textContent='Не удалось проверить подключение';
+  tcTelegramMessage(err.message==='AUTH_REQUIRED'?'Создаём защищённую сессию. Обнови страницу через несколько секунд.':(err.detail||err.message),true);
+ }
+}
+async function tcTelegramAction(action){
+ if(tcTelegramBusy)return;tcTelegramBusy=true;tcTelegramMessage('');
+ const buttons=[...$('ssl').querySelectorAll('[data-tc-action]')];buttons.forEach(b=>b.disabled=true);
+ try{
+  let data;
+  if(action==='start'){
+   const phone=$('tcTelegramPhone').value.trim();
+   data=await tcRequest('/v1/telegram/auth/start','POST',{phone});
+   $('tcTelegramCodeWrap').hidden=false;$('tcTelegramCode').focus();
+   tcTelegramMessage('Код отправлен в Telegram. Срок действия — 5 минут.');
+  }else if(action==='verify'){
+   data=await tcRequest('/v1/telegram/auth/verify','POST',{code:$('tcTelegramCode').value.trim()});
+   if(data.status==='PASSWORD_REQUIRED'){$('tcTelegramPasswordWrap').hidden=false;$('tcTelegramPassword').focus();tcTelegramMessage('Telegram запросил пароль двухэтапной аутентификации.')}
+   else if(data.connected){tcTelegramMessage('Аккаунт успешно подключён.');await tcTelegramRefresh()}
+  }else if(action==='password'){
+   data=await tcRequest('/v1/telegram/auth/password','POST',{password:$('tcTelegramPassword').value});
+   $('tcTelegramPassword').value='';
+   if(data.connected){tcTelegramMessage('Аккаунт успешно подключён.');await tcTelegramRefresh()}
+  }else if(action==='disconnect'){
+   if(!confirm('Отключить личный Telegram от TelegramCore?'))return;
+   await tcRequest('/v1/telegram/session','DELETE');
+   $('tcTelegramCode').value='';$('tcTelegramPassword').value='';
+   $('tcTelegramCodeWrap').hidden=true;$('tcTelegramPasswordWrap').hidden=true;
+   tcTelegramMessage('Аккаунт отключён.');await tcTelegramRefresh();
+  }
+ }catch(err){
+  const messages={AUTH_REQUIRED:'Не удалось создать сессию TelegramCore. Проверь, включены ли анонимные входы в Supabase Auth.',INVALID_PHONE:'Проверь номер телефона и международный код.',AUTH_EXPIRED:'Срок действия кода истёк. Запроси новый код.',PHONE_CODE_INVALID:'Неверный код подтверждения.',PHONE_CODE_EXPIRED:'Код подтверждения истёк.',SESSION_PASSWORD_NEEDED:'Нужен пароль двухэтапной аутентификации.'};
+  tcTelegramMessage(messages[err.message]||err.detail||err.message||'Не удалось выполнить действие',true);
+ }finally{tcTelegramBusy=false;buttons.forEach(b=>b.disabled=false)}
 }
 function openSet(gid){
  renderSet();$('ss').classList.add('on');$('ssl').scrollTop=0;
@@ -881,25 +959,37 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SUPABASE_URL='https://rlerfecncftpcztyljxq.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_OMOglgTF7qnaeWTspElpYA_FFK3zcvt';
 const supabase=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{
- auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce'}
+ auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,flowType:'implicit'}
 });
 function setSession(session){
  window.telegramCoreAuth={supabase,session:session||null,user:session?.user||null};
 }
 setSession(null);
 supabase.auth.onAuthStateChange((_event,session)=>setSession(session));
-(async()=>{
+window.telegramCoreAuthReady=(async()=>{
  try{
-  const {error:initError}=await supabase.auth.initialize();
-  if(initError)throw initError;
   const {data,error}=await supabase.auth.getSession();
   if(error)throw error;
-  setSession(data.session);
+  let session=data.session||null;
+  if(!session){
+   const result=await supabase.auth.signInAnonymously();
+   if(result.error)throw result.error;
+   session=result.data.session;
+  }
+  if(!session?.access_token)throw new Error('SUPABASE_SESSION_MISSING');
+  setSession(session);
+  window.telegramCoreAuthError=null;
+  return session;
  }catch(error){
-  console.warn('TelegramCore optional account session unavailable; continuing as guest.',error);
   setSession(null);
+  window.telegramCoreAuthError=error;
+  console.error('TelegramCore anonymous authentication failed:',error);
+  return null;
  }
 })();
+window.telegramCoreAuthReady.then(session=>{
+ if(session&&document.getElementById('tcTelegramStatus'))tcTelegramRefresh();
+});
 </script>
 
 </body>
