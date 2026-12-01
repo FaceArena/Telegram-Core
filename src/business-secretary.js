@@ -124,12 +124,14 @@ export function registerBusinessSecretary(app, { rpc, runCloudflareAI, requireUs
           p_role: 'user',
           p_message_text: incomingText
         });
-        await rpc('tc_business_add_message', {
-          p_connection_id: connectionId,
-          p_chat_id: chatId,
-          p_role: 'assistant',
-          p_message_text: replyText
-        });
+        if (connection.mode === 'auto') {
+          await rpc('tc_business_add_message', {
+            p_connection_id: connectionId,
+            p_chat_id: chatId,
+            p_role: 'assistant',
+            p_message_text: replyText
+          });
+        }
       } catch (error) {
         app.log.warn({ code: String(error?.message || 'DB_WRITE_FAILED').slice(0, 100) }, 'Business reply sent but conversation history could not be saved');
       }
@@ -238,13 +240,19 @@ export function registerBusinessSecretary(app, { rpc, runCloudflareAI, requireUs
         if (!rows?.length) return reply.code(404).send({ error: 'DRAFT_NOT_FOUND' });
         return { ok: true, status: 'rejected' };
       }
-      const rows = await rpc('tc_business_finish_draft', { p_user_id: user.id, p_draft_id: request.params.id, p_status: 'sent' });
+      const rows = await rpc('tc_business_claim_draft', { p_user_id: user.id, p_draft_id: request.params.id });
       const draft = rows?.[0];
-      if (!draft) return reply.code(404).send({ error: 'DRAFT_NOT_FOUND' });
-      await botApi('sendMessage', { business_connection_id: draft.connection_id, chat_id: draft.chat_id, text: draft.draft_text,
-        ...(draft.reply_to_message_id ? { reply_parameters: { message_id: draft.reply_to_message_id } } : {}), disable_web_page_preview: true });
-      await rpc('tc_business_add_message', { p_connection_id: draft.connection_id, p_chat_id: draft.chat_id, p_role: 'assistant', p_message_text: draft.draft_text });
-      return { ok: true, status: 'sent' };
+      if (!draft) return reply.code(404).send({ error: 'DRAFT_NOT_FOUND_OR_ALREADY_HANDLED' });
+      try {
+        await botApi('sendMessage', { business_connection_id: draft.connection_id, chat_id: draft.chat_id, text: draft.draft_text,
+          ...(draft.reply_to_message_id ? { reply_parameters: { message_id: draft.reply_to_message_id } } : {}), disable_web_page_preview: true });
+        await rpc('tc_business_finish_draft', { p_user_id: user.id, p_draft_id: request.params.id, p_status: 'sent' });
+        await rpc('tc_business_add_message', { p_connection_id: draft.connection_id, p_chat_id: draft.chat_id, p_role: 'assistant', p_message_text: draft.draft_text });
+        return { ok: true, status: 'sent' };
+      } catch (sendError) {
+        await rpc('tc_business_finish_draft', { p_user_id: user.id, p_draft_id: request.params.id, p_status: 'pending' }).catch(() => {});
+        throw sendError;
+      }
     } catch (error) {
       request.log.error({ code: String(error?.message || 'BUSINESS_DRAFT_ACTION_FAILED').slice(0, 100), telegramStatus: error?.telegramStatus || null }, 'Business draft action failed');
       return reply.code(error?.telegramStatus || 502).send({ error: 'BUSINESS_DRAFT_ACTION_FAILED' });
