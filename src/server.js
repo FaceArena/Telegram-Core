@@ -514,7 +514,7 @@ app.post('/v1/telegram/auth/start', {config:{rateLimit:{max:6,timeWindow:'1 minu
       return {status:'CONNECTED',...saved};
     }
     if(!sent?.phoneCodeHash) throw new Error('TELEGRAM_SEND_CODE_INVALID_RESPONSE');
-    const tlName=value=>String(value?.className||value?.constructor?.className||value?.constructor?.name||'unknown');
+    const tlName=value=>{const raw=String(value?.className||value?.constructor?.className||value?.constructor?.name||'unknown');return raw.split('.').pop()||'unknown';};
     const deliveryType=tlName(sent?.type);
     const nextDeliveryType=sent?.nextType?tlName(sent.nextType):null;
     const deliveryHints={
@@ -566,7 +566,7 @@ app.post('/v1/telegram/auth/resend',{config:{rateLimit:{max:3,timeWindow:'1 minu
       return {status:'CONNECTED',...saved};
     }
     if(!sent?.phoneCodeHash)throw new Error('TELEGRAM_RESEND_INVALID_RESPONSE');
-    const tlName=value=>String(value?.className||value?.constructor?.className||value?.constructor?.name||'unknown');
+    const tlName=value=>{const raw=String(value?.className||value?.constructor?.className||value?.constructor?.name||'unknown');return raw.split('.').pop()||'unknown';};
     item.phoneCodeHash=sent.phoneCodeHash;
     item.nextDeliveryType=sent.nextType?tlName(sent.nextType):null;
     item.resendAt=Number.isFinite(sent.timeout)?Date.now()+sent.timeout*1000:0;
