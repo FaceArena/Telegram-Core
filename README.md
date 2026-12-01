@@ -47,3 +47,15 @@ When this variable is present, the server automatically configures the Telegram 
 The webhook secret is derived server-side from the bot token unless `TELEGRAM_WEBHOOK_SECRET` is explicitly configured. The feature uses the existing Cloudflare Workers AI provider and only sends replies when Telegram grants the connected business account the `can_reply` right.
 
 The Telegram account must also be linked to the corresponding TelegramCore user through the app's existing QR/MTProto connection. The Business connection is stored separately from the personal MTProto session.
+
+
+## Telegram Business control panel
+
+The Settings screen includes a Business assistant panel for:
+- enabling/disabling automatic processing;
+- selecting automatic replies, approval queue, or draft-only mode;
+- storing owner instructions server-side;
+- reviewing recent Business conversations;
+- approving or rejecting generated drafts.
+
+Apply all migrations in `supabase/migrations/`. The Business control API is authenticated with the user's Supabase session and all conversation/draft queries are scoped to the signed-in TelegramCore user. The bot token is validated with Bot API `getMe` before `setWebhook`; logs include only the bot username/ID and Telegram's error description, never the token.
