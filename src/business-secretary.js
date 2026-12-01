@@ -178,13 +178,13 @@ export function registerBusinessSecretary(app, { rpc, runCloudflareAI, requireUs
       settings.is_enabled ? 'Business подключён · нет права отвечать' : 'Business не подключён (личный ИИ работает отдельно)';
     const limits = await rpc('tc_bot_get_limits', { p_user_id: settings.user_id }).catch(() => []);
     const l = limits?.[0];
-    const text = '🤖 TelegramCore\\n\\n' +
-      'ИИ: ' + (settings.assistant_enabled === false ? 'выключен' : 'включён') + '\\n' +
-      'Стиль: ' + ({ natural: 'естественный', formal: 'официальный', friendly: 'дружелюбный' }[settings.tone] || 'естественный') + '\\n' +
-      'Длина: ' + ({ short: 'коротко', balanced: 'сбалансированно', detailed: 'подробно' }[settings.response_length] || 'сбалансированно') + '\\n' +
-      'Business: ' + status + '\\n' +
-      (l ? 'Сегодня: ' + l.requests_used + '/' + l.daily_requests + ' запросов · ' + l.tokens_used + '/' + l.daily_tokens + ' токенов\\n' : '') +
-      '\\nНапиши сообщение сюда — ИИ ответит. Настройки открываются кнопками.';
+    const text = '🤖 TelegramCore\n\n' +
+      'ИИ: ' + (settings.assistant_enabled === false ? 'выключен' : 'включён') + '\n' +
+      'Стиль: ' + ({ natural: 'естественный', formal: 'официальный', friendly: 'дружелюбный' }[settings.tone] || 'естественный') + '\n' +
+      'Длина: ' + ({ short: 'коротко', balanced: 'сбалансированно', detailed: 'подробно' }[settings.response_length] || 'сбалансированно') + '\n' +
+      'Business: ' + status + '\n' +
+      (l ? 'Сегодня: ' + l.requests_used + '/' + l.daily_requests + ' запросов · ' + l.tokens_used + '/' + l.daily_tokens + ' токенов\n' : '') +
+      '\nНапиши сообщение сюда — ИИ ответит. Настройки открываются кнопками.';
     const markup = controlKeyboard(settings, l);
     if (editMessageId) return botApi('editMessageText', { chat_id: chatId, message_id: editMessageId, text, reply_markup: markup });
     return botApi('sendMessage', { chat_id: chatId, text, reply_markup: markup, disable_web_page_preview: true });
@@ -201,7 +201,7 @@ export function registerBusinessSecretary(app, { rpc, runCloudflareAI, requireUs
       'Не утверждай, что совершил внешнее действие, если оно не было выполнено.',
       settings.language === 'ru' ? 'Отвечай только на русском.' : settings.language === 'en' ? 'Answer only in English.' : '',
       settings.instructions ? 'Инструкции владельца: ' + String(settings.instructions).slice(0, 3000) : ''
-    ].filter(Boolean).join('\\n');
+    ].filter(Boolean).join('\n');
     const userText = String(message.text || '').trim().slice(0, 5000);
     const estimatedTokens = Math.max(1, Math.ceil((prompt.length + userText.length) / 4));
     const usage = await rpc('tc_bot_consume_ai_usage', { p_user_id: settings.user_id, p_tokens: estimatedTokens });
@@ -221,7 +221,7 @@ export function registerBusinessSecretary(app, { rpc, runCloudflareAI, requireUs
     const telegramUserId = String(message.from?.id || '');
     const text = String(message.text || '').trim();
     if (!text) return;
-    const pair = text.match(/^\\/link\\s+([0-9]{8})$/i);
+    const pair = text.match(/^\/link\s+([0-9]{8})$/i);
     if (pair) {
       const codeHash = crypto.createHash('sha256').update(pair[1]).digest('hex');
       const claimed = await rpc('tc_bot_claim_pairing_code', { p_code_hash: codeHash, p_telegram_user_id: telegramUserId });
@@ -238,12 +238,12 @@ export function registerBusinessSecretary(app, { rpc, runCloudflareAI, requireUs
       return botApi('sendMessage', { chat_id: chatId, text: '✅ Инструкции ИИ сохранены.' });
     }
     if (!settings) {
-      if (/^\\/(start|help|menu)(\\s|$)/i.test(text)) {
+      if (/^\/(start|help|menu)(\s|$)/i.test(text)) {
         await botApi('sendMessage', { chat_id: chatId, text: 'Чтобы привязать аккаунт без QR: открой TelegramCore → Настройки → Telegram-бот → Создать код привязки. Затем отправь сюда /link и 8 цифр из кабинета. Код действует 10 минут.' });
       }
       return;
     }
-    const command = text.split(/\\s+/)[0].toLowerCase().split('@')[0];
+    const command = text.split(/\s+/)[0].toLowerCase().split('@')[0];
     if (['/start','/menu','/help'].includes(command)) return sendControlMenu(chatId, settings);
     if (command === '/link') return botApi('sendMessage', { chat_id: chatId, text: 'Создай новый одноразовый код привязки в личном кабинете TelegramCore.' });
     if (command.startsWith('/')) return botApi('sendMessage', { chat_id: chatId, text: 'Все настройки доступны кнопками. Нажми /start.' });
@@ -304,7 +304,7 @@ export function registerBusinessSecretary(app, { rpc, runCloudflareAI, requireUs
     } else if (data === 'tc:limits') {
       const rows = await rpc('tc_bot_get_limits', { p_user_id: settings.user_id });
       const l = rows?.[0] || {};
-      return botApi('sendMessage', { chat_id: chatId, text: '📊 Лимиты на день\\nЗапросы: ' + l.requests_used + '/' + l.daily_requests + '\\nТокены: ' + l.tokens_used + '/' + l.daily_tokens, reply_markup: { inline_keyboard: [
+      return botApi('sendMessage', { chat_id: chatId, text: '📊 Лимиты на день\nЗапросы: ' + l.requests_used + '/' + l.daily_requests + '\nТокены: ' + l.tokens_used + '/' + l.daily_tokens, reply_markup: { inline_keyboard: [
         [{ text: '50 запросов / 25k токенов', callback_data: 'tc:limit:50:25000' }],
         [{ text: '100 запросов / 50k токенов', callback_data: 'tc:limit:100:50000' }],
         [{ text: '250 запросов / 100k токенов', callback_data: 'tc:limit:250:100000' }],
