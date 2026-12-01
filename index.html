@@ -730,7 +730,7 @@ function sch(){const opt=(l,k,list)=>({l,v:S[k],f:()=>pick(l,list,S[k],x=>{S[k]=
 let SC=[];
 function renderSet(){
  const a=acc();SC=sch();
- const prof=`<section class="set-profile"><div class="gp set-card"><button class="r prof" data-g="p"><i class="av">${esc((a.name[0]||'?').toUpperCase())}</i><span><b>${esc(a.name)}</b><em>${esc(a.phone||'Telegram не подключён')}</em></span>${CH}</button></div><div class="telegram-account-action"><button type="button" class="telegram-connect" data-connect-telegram><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21.4 4.6 18.2 19c-.24 1.02-.86 1.27-1.74.79l-4.8-3.54-2.32 2.23c-.26.26-.48.48-.98.48l.35-4.9 8.92-8.06c.39-.35-.08-.55-.6-.2L6.01 12.9l-4.7-1.47c-1.02-.32-1.04-1.02.21-1.51L19.9 3.1c.86-.31 1.61.21 1.5 1.5Z" fill="currentColor"/></svg><span>Добавить в Telegram</span></button><button type="button" class="telegram-connect" data-login-telegram>Войти для подключения личного Telegram</button><p class="telegram-connect-note">Вход не нужен для обычного общения с ИИ. Он понадобится только для доступа к личным чатам и функциям Telegram.</p></div></section>`;
+ const prof=`<section class="set-profile"><div class="gp set-card"><button class="r prof" data-g="p"><i class="av">${esc((a.name[0]||'?').toUpperCase())}</i><span><b>${esc(a.name)}</b><em>Локальный профиль</em></span>${CH}</button></div></section>`;
  $('ssl').innerHTML=prof+SC.map((g,gi)=>{
   const title=g[0]||'Управление аккаунтом';
   const rows=g[1].map((r,ri)=>{
@@ -740,8 +740,6 @@ function renderSet(){
  }).join('')+'<p class="ver">ВЕРСИЯ 1.1.0</p>';
 }
 $('ssl').onclick=e=>{
- if(e.target.closest('[data-login-telegram]')){hap();loginTelegramAccount();return}
- if(e.target.closest('[data-connect-telegram]')){hap();connectTelegramAccount();return}
  const b=e.target.closest('.r');if(!b)return;hap();
  if(b.dataset.g==='p'){ask('Имя аккаунта',acc().name,x=>{if(x){acc().name=x;commit()}});return}
  const r=SC[b.dataset.g][1][b.dataset.r];
@@ -784,65 +782,8 @@ async function tcRequest(path,method='GET',body){
  }
  return result;
 }
-async function tcRefresh(){
- const btn=document.querySelector('[data-connect-telegram]');
- const note=document.querySelector('.telegram-connect-note');
- if(!btn||!note||!TC_API)return;
- if(!window.telegramCoreAuth?.session){note.textContent='Вход не нужен для общения с ИИ. Войдите только если хотите подключить личный Telegram.';btn.querySelector('span').textContent='Добавить в Telegram';return}
- try{
-  const s=await tcRequest('/v1/telegram/status');
-  btn.querySelector('span').textContent=s.connected?'Telegram подключён':'Подключить Telegram';
-  btn.dataset.connected=s.connected?'1':'0';
-  note.textContent=s.connected?'Личный Telegram подключён к серверу. Номер заканчивается на '+(s.phoneLast4||'****')+'.':'Подключите личный Telegram-аккаунт к серверу для работы с ним.';
- }catch(e){note.textContent='Не удалось проверить сервер: '+e.message}
-}
-async function loginTelegramAccount(){
- const supabase=window.telegramCoreAuth?.supabase;
- if(!supabase){toast('Вход сейчас недоступен.');return}
- try{
-  const {error}=await supabase.auth.signInWithOAuth({provider:'custom:telegram',options:{redirectTo:window.location.origin+window.location.pathname,scopes:'openid profile'}});
-  if(error)throw error;
- }catch(error){toast('Не удалось открыть вход: '+(error?.message||'ошибка'))}
-}
-async function connectTelegramAccount(){
- if(!window.telegramCoreAuth?.session){await loginTelegramAccount();return}
- if(!TC_API){toast('API сервера ещё не настроен.');return}
- const btn=document.querySelector('[data-connect-telegram]');
- const note=document.querySelector('.telegram-connect-note');
- if(btn)btn.disabled=true;
- try{
-  const state=await tcRequest('/v1/telegram/status');
-  if(state.connected){
-   if(!confirm('Отключить личный Telegram от сервера?'))return;
-   await tcRequest('/v1/telegram/session','DELETE');
-   toast('Telegram отключён');
-   await tcRefresh();
-   return;
-  }
-  const phone=prompt('Номер Telegram в международном формате (+996...)');
-  if(!phone)return;
-  if(note)note.textContent='Запрашиваем код Telegram…';
-  await tcRequest('/v1/telegram/auth/start','POST',{phone});
-  const code=prompt('Введите код подтверждения из Telegram');
-  if(!code)return;
-  let result=await tcRequest('/v1/telegram/auth/verify','POST',{code});
-  if(result.status==='PASSWORD_REQUIRED'){
-   const password=prompt('Введите пароль двухэтапной проверки Telegram. Он используется только для текущей авторизации.');
-   if(!password)return;
-   result=await tcRequest('/v1/telegram/auth/password','POST',{password});
-  }
-  if(!result.connected)throw new Error('Telegram не подтвердил подключение');
-  toast('Telegram подключён к серверу');
-  await tcRefresh();
- }catch(e){
-  const messages={INVALID_PHONE:'Неверный формат номера.',AUTH_EXPIRED:'Код истёк. Начните подключение заново.',PHONE_CODE_INVALID:'Неверный код Telegram.',PHONE_CODE_EXPIRED:'Код Telegram истёк.',PASSWORD_HASH_INVALID:'Неверный пароль двухэтапной проверки.'};
-  const msg=messages[e.message]||e.message;
-  if(note)note.textContent='Ошибка подключения: '+msg;
-  toast(msg);
- }finally{if(btn)btn.disabled=false}
-}
 function openSet(gid){
- renderSet();$('ss').classList.add('on');$('ssl').scrollTop=0;tcRefresh();
+ renderSet();$('ss').classList.add('on');$('ssl').scrollTop=0;
  if(gid)setTimeout(()=>{const el=$('ssl').querySelector('[data-gid="'+gid+'"]');if(el){const L=$('ssl');L.scrollTo({top:Math.max(0,el.getBoundingClientRect().top-L.getBoundingClientRect().top+L.scrollTop-6),behavior:'smooth'})}},380);
 }
 $('dSet').onclick=()=>openSet();
