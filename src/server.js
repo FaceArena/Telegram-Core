@@ -614,8 +614,19 @@ app.get('/v1/telegram/auth/qr/status',{config:{rateLimit:{max:40,timeWindow:'1 m
   const user=await requireUser(request,reply);if(!user)return;
   cleanPending(user.id);
   const item=pending.get(user.id);
-  if(!item||item.stage!=='qr')return reply.code(410).send({error:'AUTH_EXPIRED'});
+  if(!item)return reply.code(410).send({error:'AUTH_EXPIRED'});
   if(item.busy)return {status:'PROCESSING'};
+  if(item.stage==='signed_in'){
+    item.busy=true;
+    try{
+      const saved=await persistSession(user,item.client,'');
+      return {status:'CONNECTED',...saved};
+    }catch(err){
+      request.log.error({code:errorCode(err)},'Retrying Telegram QR session save failed');
+      return reply.code(502).send({error:'SESSION_SAVE_FAILED',retry:true});
+    }finally{item.busy=false;}
+  }
+  if(item.stage!=='qr')return reply.code(410).send({error:'AUTH_EXPIRED'});
   if(!item.qrUpdate&&Date.now()<item.qrExpiresAt)return {status:'WAITING',expiresAt:item.qrExpiresAt};
   item.busy=true;
   try{
@@ -625,9 +636,16 @@ app.get('/v1/telegram/auth/qr/status',{config:{rateLimit:{max:40,timeWindow:'1 m
       result=await item.client.invoke(new Api.auth.ImportLoginToken({token:result.token}));
     }
     if(result instanceof Api.auth.LoginTokenSuccess&&result.authorization instanceof Api.auth.Authorization){
-      const saved=await persistSession(user,item.client,'');
-      request.log.info('Telegram QR login completed and session saved');
-      return {status:'CONNECTED',...saved};
+      item.stage='signed_in';
+      item.expiresAt=Date.now()+PENDING_TTL;
+      try{
+        const saved=await persistSession(user,item.client,'');
+        request.log.info('Telegram QR login completed and session saved');
+        return {status:'CONNECTED',...saved};
+      }catch(saveErr){
+        request.log.error({code:errorCode(saveErr)},'Telegram QR login accepted; session save can be retried');
+        return reply.code(502).send({error:'SESSION_SAVE_FAILED',retry:true});
+      }
     }
     if(result instanceof Api.auth.LoginToken){
       item.qrUrl=telegramQrUrl(result.token);
