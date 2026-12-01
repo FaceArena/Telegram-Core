@@ -532,7 +532,18 @@ async function reply(){
    AI_PAUSED:'ИИ на паузе. Включите его в настройках.',
    TELEGRAM_NOT_CONNECTED:'Сначала подключите личный Telegram в настройках.',
    AI_PROVIDER_NOT_CONFIGURED:'На сервере не настроен ключ ИИ-провайдера.',
-   AI_PROVIDER_INVALID_RESPONSE:'Groq вернул демо-заглушку вместо ответа. Проверьте конфигурацию модели на сервере.',
+   AI_PROVIDER_INVALID_RESPONSE:'Groq вернул некорректный ответ.',
+   AI_INVALID_RESPONSE:'Groq вернул некорректный или пустой ответ.',
+   AI_BAD_REQUEST:'Groq отклонил запрос (HTTP 400).',
+   AI_PROVIDER_AUTH_FAILED:'Groq отклонил ключ API (HTTP 401/403). Проверьте GROQ_API_KEY на сервере.',
+   AI_MODEL_NOT_FOUND:'Модель Groq не найдена (HTTP 404). Проверьте GROQ_MODEL на сервере.',
+   AI_RATE_LIMITED:'Превышен лимит запросов Groq (HTTP 429). Попробуйте позже.',
+   AI_PROVIDER_UNAVAILABLE:'Сервис Groq временно недоступен (HTTP 5xx).',
+   AI_TIMEOUT:'Groq не ответил вовремя. Попробуйте ещё раз.',
+   AI_NETWORK_ERROR:'Сервер не смог связаться с Groq.',
+   EMPTY_MESSAGE:'Сообщение пустое.',
+   REQUEST_TIMEOUT:'Сервер TelegramCore не ответил вовремя. Попробуйте ещё раз.',
+   NETWORK_ERROR:'Нет связи с сервером TelegramCore.',
    AUTH_REQUIRED:'Войдите в аккаунт заново.',
    INVALID_SESSION:'Сессия истекла. Перезайдите в TelegramCore.'
   };
@@ -760,7 +771,10 @@ async function tcRequest(path,method='GET',body){
  }
  const headers={'Content-Type':'application/json'};
  if(token)headers.Authorization='Bearer '+token;
- const response=await fetch(TC_API+path,{method,headers,...(body?{body:JSON.stringify(body)}:{})});
+ if(!TC_API)throw new Error('API сервера не настроен (telegramcore-config.js).');
+ let response;
+ try{response=await fetch(TC_API+path,{method,headers,...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(120000)});}
+ catch(e){throw new Error(e&&(e.name==='TimeoutError'||e.name==='AbortError')?'REQUEST_TIMEOUT':'NETWORK_ERROR');}
  const result=await response.json().catch(()=>({}));
  if(!response.ok){
   const error=new Error(result.error||'Ошибка сервера '+response.status);
