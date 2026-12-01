@@ -169,7 +169,7 @@ async function persistSession(user, client, phone) {
   const session = client.session.save();
   if(!session) throw new Error('EMPTY_SESSION');
   const sealed = encrypt(session);
-  const last4=phone.replace(/\D/g,'').slice(-4);
+  const last4=phone?phone.replace(/\D/g,'').slice(-4):null;
   await rpc('tc_save_telegram_session',{
     p_user_id:user.id,
     p_telegram_user_id: me.id?.toString() || null,
@@ -534,6 +534,93 @@ app.post('/v1/telegram/auth/start', {config:{rateLimit:{max:6,timeWindow:'1 minu
     return reply.code(code==='TELEGRAM_REQUEST_FAILED'?502:400).send({error:code});
   }
 });
+
+function telegramQrUrl(token) {
+  return 'tg://login?token='+Buffer.from(token).toString('base64url');
+}
+async function exportTelegramQr(client) {
+  const result=await client.invoke(new Api.auth.ExportLoginToken({apiId,apiHash:TELEGRAM_API_HASH,exceptIds:[]}));
+  if(!(result instanceof Api.auth.LoginToken)) throw new Error('QR_LOGIN_UNEXPECTED_RESULT');
+  return {qrUrl:telegramQrUrl(result.token),expiresAt:Number(result.expires)*1000};
+}
+app.post('/v1/telegram/auth/qr/start',{config:{rateLimit:{max:4,timeWindow:'1 minute'}}},async(request,reply)=>{
+  const user=await requireUser(request,reply);if(!user)return;
+  const problem=supabaseConfigProblem();
+  if(problem){request.log.error({problem},'Refusing Telegram QR login: Supabase server credentials are misconfigured');return reply.code(503).send({error:'SERVER_MISCONFIGURED'});}
+  const old=pending.get(user.id);
+  if(old?.busy)return reply.code(409).send({error:'AUTH_IN_PROGRESS'});
+  await dropPending(user.id);
+  const client=newClient();
+  try{
+    await client.connect();
+    const qr=await exportTelegramQr(client);
+    const item={client,stage:'qr',busy:false,expiresAt:Date.now()+PENDING_TTL,qrUrl:qr.qrUrl,qrExpiresAt:qr.expiresAt,qrUpdate:false,qrHandler:null,phone:''};
+    item.qrHandler=update=>{if(update instanceof Api.UpdateLoginToken)item.qrUpdate=true;};
+    client.addEventHandler(item.qrHandler);
+    pending.set(user.id,item);
+    request.log.info({expiresAt:qr.expiresAt},'Telegram QR login started');
+    return {status:'QR_READY',qrUrl:qr.qrUrl,expiresAt:qr.expiresAt};
+  }catch(err){
+    await disposeClient(client);
+    const code=publicTelegramError(err);
+    request.log.warn({code:errorCode(err)},'Telegram QR login start failed');
+    return reply.code(code==='TELEGRAM_REQUEST_FAILED'?502:400).send({error:code});
+  }
+});
+app.get('/v1/telegram/auth/qr/status',async(request,reply)=>{
+  const user=await requireUser(request,reply);if(!user)return;
+  cleanPending(user.id);
+  const item=pending.get(user.id);
+  if(!item||item.stage!=='qr')return reply.code(410).send({error:'AUTH_EXPIRED'});
+  if(item.busy)return {status:'PROCESSING'};
+  if(!item.qrUpdate&&Date.now()<item.qrExpiresAt)return {status:'WAITING',expiresAt:item.qrExpiresAt};
+  item.busy=true;
+  try{
+    let result=await exportTelegramQrRaw(item.client);
+    if(result instanceof Api.auth.LoginTokenMigrateTo){
+      await item.client._switchDC(result.dcId);
+      result=await item.client.invoke(new Api.auth.ImportLoginToken({token:result.token}));
+    }
+    if(result instanceof Api.auth.LoginTokenSuccess&&result.authorization instanceof Api.auth.Authorization){
+      const saved=await persistSession(user,item.client,'');
+      request.log.info('Telegram QR login completed and session saved');
+      return {status:'CONNECTED',...saved};
+    }
+    if(result instanceof Api.auth.LoginToken){
+      item.qrUrl=telegramQrUrl(result.token);
+      item.qrExpiresAt=Number(result.expires)*1000;
+      item.qrUpdate=false;
+      item.expiresAt=Date.now()+PENDING_TTL;
+      return {status:'QR_REFRESHED',qrUrl:item.qrUrl,expiresAt:item.qrExpiresAt};
+    }
+    throw new Error('QR_LOGIN_UNEXPECTED_RESULT');
+  }catch(err){
+    const code=errorCode(err);
+    if(code==='AUTH_TOKEN_EXPIRED'||code==='AUTH_TOKEN_INVALID'){
+      try{
+        const qr=await exportTelegramQr(item.client);
+        item.qrUrl=qr.qrUrl;item.qrExpiresAt=qr.expiresAt;item.qrUpdate=false;item.expiresAt=Date.now()+PENDING_TTL;
+        return {status:'QR_REFRESHED',qrUrl:item.qrUrl,expiresAt:item.qrExpiresAt};
+      }catch(refreshErr){request.log.warn({code:errorCode(refreshErr)},'Telegram QR refresh failed');}
+    }
+    request.log.warn({code},'Telegram QR login status failed');
+    await dropPending(user.id);
+    return reply.code(400).send({error:publicTelegramError(err)});
+  }finally{
+    const current=pending.get(user.id);
+    if(current===item)item.busy=false;
+  }
+});
+app.delete('/v1/telegram/auth/qr',async(request,reply)=>{
+  const user=await requireUser(request,reply);if(!user)return;
+  const item=pending.get(user.id);
+  if(item?.stage==='qr'&&!item.busy)await dropPending(user.id);
+  return {cancelled:true};
+});
+async function exportTelegramQrRaw(client){
+  return client.invoke(new Api.auth.ExportLoginToken({apiId,apiHash:TELEGRAM_API_HASH,exceptIds:[]}));
+}
+
 // Shared by /auth/verify and /auth/password: runs `step` (the Telegram sign-in call) once, then saves the session.
 // If Telegram already accepted the login but saving failed, the signed-in client is kept so a retry only repeats the save.
 async function completeAuth(request, reply, user, step) {
