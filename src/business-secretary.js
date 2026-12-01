@@ -203,15 +203,22 @@ export function registerBusinessSecretary(app, { rpc, runCloudflareAI, requireUs
       settings.instructions ? 'Инструкции владельца: ' + String(settings.instructions).slice(0, 3000) : ''
     ].filter(Boolean).join('\n');
     const userText = String(message.text || '').trim().slice(0, 5000);
-    const estimatedTokens = Math.max(1, Math.ceil((prompt.length + userText.length) / 4));
+    const chatId = String(message.chat.id);
+    const previous = await rpc('tc_bot_get_history', { p_user_id: settings.user_id, p_telegram_chat_id: chatId }).catch(() => []);
+    const history = Array.isArray(previous) ? previous.slice(0, 10).reverse().map(item => ({
+      role: item.role === 'assistant' ? 'assistant' : 'user', content: String(item.message_text || '').slice(0, 3000)
+    })) : [];
+    const estimatedTokens = Math.max(1, Math.ceil((prompt.length + userText.length + history.reduce((n,m)=>n+m.content.length,0)) / 4));
     const usage = await rpc('tc_bot_consume_ai_usage', { p_user_id: settings.user_id, p_tokens: estimatedTokens });
     const meter = usage?.[0];
     if (!meter?.allowed) {
-      return botApi('sendMessage', { chat_id: message.chat.id, text: 'Дневной лимит исчерпан. Запросы: ' + meter?.requests_used + '/' + meter?.daily_requests + ', токены: ' + meter?.tokens_used + '/' + meter?.daily_tokens + '. Измени лимиты в меню или дождись сброса.' });
+      return botApi('sendMessage', { chat_id: message.chat.id, text: 'Дневной лимит исчерпан. Запросы: ' + meter?.requests_used + '/' + meter?.daily_requests + ', оценка токенов: ' + meter?.tokens_used + '/' + meter?.daily_tokens + '. Измени лимиты в меню или дождись сброса.' });
     }
-    const answer = await runCloudflareAI([{ role: 'system', content: prompt }, { role: 'user', content: userText }], false);
+    const answer = await runCloudflareAI([{ role: 'system', content: prompt }, ...history, { role: 'user', content: userText }], false);
     const result = String(answer?.content || '').trim().slice(0, 3900);
     if (!result) throw new Error('BOT_AI_EMPTY_REPLY');
+    await rpc('tc_bot_add_message', { p_user_id: settings.user_id, p_telegram_chat_id: chatId, p_role: 'user', p_message_text: userText });
+    await rpc('tc_bot_add_message', { p_user_id: settings.user_id, p_telegram_chat_id: chatId, p_role: 'assistant', p_message_text: result });
     return botApi('sendMessage', { chat_id: message.chat.id, text: result, reply_parameters: { message_id: message.message_id }, disable_web_page_preview: true });
   }
 
