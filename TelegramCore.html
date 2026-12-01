@@ -3,7 +3,6 @@
 <head>
 <meta charset="utf-8">
 <script src="./telegramcore-config.js"></script>
-<script src="./telegramcore-config.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="light dark">
@@ -502,13 +501,18 @@ $('chat').addEventListener('pointerdown',e=>{if(app.classList.contains('kbopen')
 let gen=0;
 const scrollEnd=()=>{const b=$('msgs');b.scrollTo({top:b.scrollHeight,behavior:'smooth'})};
 function notifyReply(text){if(!S.notif||!('Notification'in window)||Notification.permission!=='granted'||!document.hidden)return;try{new Notification('TelegramCore',{body:text,tag:'telegramcore-reply'})}catch(_){}}
-function reply(){
+async function reply(){
  const g=gen,box=$('msgs');
  const d=document.createElement('div');d.className='m a';d.innerHTML='<span class="dots"><i></i><i></i><i></i></span>';
  box.appendChild(d);scrollEnd();
- const text=S.on?'Привет! Я TelegramCore. Сейчас я работаю в демо-режиме, но скоро смогу отвечать по-настоящему.':'AI на паузе. Включите его в настройках, и я продолжу работу с аккаунтом.';rec('a',text);
- setTimeout(()=>{
+ try{
+  if(!S.on)throw new Error('AI_PAUSED');
+  const conversation=chats.find(x=>x.id===curId);
+  const history=(conversation?.m||[]).slice(-20).map(([r,t])=>({role:r==='a'?'assistant':'user',content:String(t).slice(0,4500)}));
+  const result=await tcRequest('/v1/ai/chat','POST',{messages:history});
   if(g!==gen)return;
+  const text=String(result.reply||'Не удалось получить ответ от ИИ.');
+  rec('a',text);
   const dots=d.querySelector('.dots');if(dots)dots.classList.add('out');
   setTimeout(()=>{
    if(g!==gen)return;
@@ -517,12 +521,23 @@ function reply(){
    (function tick(){
     if(g!==gen)return;
     if(i>=words.length){notifyReply(text);return}
-    const s=document.createElement('span');s.className='w';s.textContent=words[i++];
-    d.appendChild(s);if(i<words.length)d.appendChild(document.createTextNode(' '));
-    scrollEnd();setTimeout(tick,50+Math.random()*50);
+    const span=document.createElement('span');span.className='w';span.textContent=words[i++];
+    d.appendChild(span);if(i<words.length)d.appendChild(document.createTextNode(' '));
+    scrollEnd();setTimeout(tick,28+Math.random()*42);
    })();
-  },170);
- },1000);
+  },160);
+ }catch(error){
+  if(g!==gen)return;
+  const messages={
+   AI_PAUSED:'ИИ на паузе. Включите его в настройках.',
+   TELEGRAM_NOT_CONNECTED:'Сначала подключите личный Telegram в настройках.',
+   AI_PROVIDER_NOT_CONFIGURED:'На сервере не настроен ключ ИИ-провайдера.',
+   AUTH_REQUIRED:'Войдите в аккаунт заново.',
+   INVALID_SESSION:'Сессия истекла. Перезайдите в TelegramCore.'
+  };
+  const text=messages[error.message]||('Не удалось получить ответ: '+error.message);
+  d.textContent=text;addLog('Ошибка ИИ: '+error.message);
+ }
 }
 function send(){
  const t=inp.value.trim();if(!t)return;
@@ -585,7 +600,7 @@ function replayDrop(){const l=$('logo');l.classList.remove('drop');void l.offset
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2000)}
 
 /* ===== state & storage ===== */
-const DEF={perm:{read:1,send:0,del:0,groups:0,contacts:0,media:1},on:1,confDel:1,quiet:'Выкл',auto:0,autoDm:1,autoTx:'',secret:1,limit:'30 в час',skip:'',log:1,tone:'Нейтральный',lang:'Русский',style:'',sign:0,notif:0,haptic:1,model:'Core Max'};
+const DEF={perm:{read:1,send:1,del:0,groups:1,contacts:1,media:1},on:1,confDel:1,quiet:'Выкл',auto:0,autoDm:1,autoTx:'',secret:1,limit:'30 в час',skip:'',log:1,tone:'Нейтральный',lang:'Русский',style:'',sign:0,notif:0,haptic:1,model:'Core Max'};
 const newAcc=n=>({id:Date.now()+Math.random(),name:n,phone:'',apiId:'',apiHash:''});
 let S=JSON.parse(JSON.stringify(DEF)),accs=[newAcc('Мой аккаунт')],ai=0,chats=[],curId=null,logs=[];
 try{
@@ -731,75 +746,6 @@ $('ssl').onclick=e=>{
   return}
  if(r.f)r.f()};
 const closeSS=()=>document.querySelectorAll('.ss').forEach(e=>e.classList.remove('on'));
-const TELEGRAM_API_BASE=String(window.TELEGRAM_CORE_API_URL||'').replace(/\\/+$/,'');
-async function telegramApi(path,method='GET',body){
- const auth=window.telegramCoreAuth;
- const {data,error}=await auth?.supabase?.auth?.getSession?.()||{};
- if(error)throw error;
- const token=data?.session?.access_token;
- if(!token)throw new Error('Сессия сайта не найдена. Перезайдите через Telegram.');
- const response=await fetch(TELEGRAM_API_BASE+path,{method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
- const result=await response.json().catch(()=>({}));
- if(!response.ok)throw new Error(result.error||'Ошибка сервера ('+response.status+')');
- return result;
-}
-function telegramConnectMessage(error){
- const map={AUTH_REQUIRED:'Сначала войдите в TelegramCore.',INVALID_SESSION:'Сессия сайта истекла. Войдите заново.',INVALID_PHONE:'Введите номер в международном формате, например +996...',AUTH_EXPIRED:'Время подтверждения истекло. Начните подключение заново.',PHONE_CODE_INVALID:'Неверный код Telegram.',PHONE_CODE_EXPIRED:'Код Telegram истёк. Запросите новый.',PASSWORD_HASH_INVALID:'Неверный пароль двухэтапной проверки.'};
- return map[error]||String(error||'Неизвестная ошибка');
-}
-async function refreshTelegramStatus(){
- const button=document.querySelector('[data-connect-telegram]');
- const note=document.querySelector('.telegram-connect-note');
- if(!button||!note||!TELEGRAM_API_BASE)return;
- try{
-  const status=await telegramApi('/v1/telegram/status');
-  if(status.connected){
-   button.querySelector('span').textContent='Telegram подключён';
-   note.textContent='Личный Telegram-аккаунт подключён к серверу. Последние цифры номера: '+(status.phoneLast4||'не указаны')+'.';
-   button.dataset.connected='1';
-  }else{
-   button.querySelector('span').textContent='Подключить Telegram';
-   note.textContent='Подключите личный Telegram-аккаунт, чтобы сервер мог работать с ним.';
-   button.dataset.connected='0';
-  }
- }catch(err){note.textContent='Не удалось проверить соединение с сервером: '+telegramConnectMessage(err.message)}
-}
-async function connectTelegramAccount(){
- if(!TELEGRAM_API_BASE){toast('Сервер ещё не опубликован: не задан адрес API.');return}
- const button=document.querySelector('[data-connect-telegram]');
- const note=document.querySelector('.telegram-connect-note');
- if(button)button.disabled=true;
- try{
-  const current=await telegramApi('/v1/telegram/status');
-  if(current.connected){
-   if(!confirm('Telegram уже подключён. Отключить этот аккаунт от сервера?'))return;
-   await telegramApi('/v1/telegram/session','DELETE');
-   toast('Telegram отключён от сервера');
-   await refreshTelegramStatus();
-   return;
-  }
-  const phone=prompt('Введите номер Telegram в международном формате (+996...)');
-  if(!phone)return;
-  if(note)note.textContent='Отправляем код подтверждения…';
-  await telegramApi('/v1/telegram/auth/start','POST',{phone});
-  const code=prompt('Введите код, который Telegram отправил в приложение или SMS');
-  if(!code)return;
-  let result=await telegramApi('/v1/telegram/auth/verify','POST',{code});
-  if(result.status==='PASSWORD_REQUIRED'){
-   const password=prompt('Введите пароль двухэтапной проверки Telegram');
-   if(!password)return;
-   result=await telegramApi('/v1/telegram/auth/password','POST',{password});
-  }
-  if(!result.connected)throw new Error('Telegram не подтвердил подключение');
-  toast('Личный Telegram подключён к серверу');
-  await refreshTelegramStatus();
- }catch(err){
-  const message=telegramConnectMessage(err.message);
-  if(note)note.textContent='Ошибка подключения: '+message;
-  toast(message);
- }finally{if(button)button.disabled=false}
-}
-
 const TC_API=String(window.TELEGRAM_CORE_API_URL||'').replace(/\\/+$/,'');
 async function tcRequest(path,method='GET',body){
  const auth=window.telegramCoreAuth;
@@ -860,7 +806,7 @@ async function connectTelegramAccount(){
  }finally{if(btn)btn.disabled=false}
 }
 function openSet(gid){
- renderSet();$('ss').classList.add('on');$('ssl').scrollTop=0;tcRefresh();void refreshTelegramStatus();
+ renderSet();$('ss').classList.add('on');$('ssl').scrollTop=0;tcRefresh();
  if(gid)setTimeout(()=>{const el=$('ssl').querySelector('[data-gid="'+gid+'"]');if(el){const L=$('ssl');L.scrollTo({top:Math.max(0,el.getBoundingClientRect().top-L.getBoundingClientRect().top+L.scrollTop-6),behavior:'smooth'})}},380);
 }
 $('dSet').onclick=()=>openSet();
