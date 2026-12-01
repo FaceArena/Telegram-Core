@@ -772,6 +772,19 @@ app.delete('/v1/telegram/session', async(request,reply)=>{
   return {connected:false};
 });
 
+app.post('/v1/telegram/bot/pairing-code', { config: { rateLimit: { max: 3, timeWindow: '1 minute' } } }, async (request, reply) => {
+  const user = await requireUser(request, reply); if (!user) return;
+  try {
+    const code = String(crypto.randomInt(0, 100000000)).padStart(8, '0');
+    const codeHash = crypto.createHash('sha256').update(code).digest('hex');
+    const expiresAt = await rpc('tc_bot_create_pairing_code', { p_user_id: user.id, p_code_hash: codeHash });
+    return { code, expiresAt, command: '/link ' + code };
+  } catch (error) {
+    request.log.error({ code: String(error?.message || 'BOT_PAIRING_FAILED').slice(0, 100) }, 'Telegram bot pairing code generation failed');
+    return reply.code(502).send({ error: 'BOT_PAIRING_FAILED' });
+  }
+});
+
 const businessSecretary = registerBusinessSecretary(app, {
   rpc,
   runCloudflareAI,
