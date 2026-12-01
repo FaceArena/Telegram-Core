@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script src="./telegramcore-config.js"></script>
+<script src="./telegramcore-config.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="light dark">
@@ -798,8 +799,68 @@ async function connectTelegramAccount(){
   toast(message);
  }finally{if(button)button.disabled=false}
 }
+
+const TC_API=String(window.TELEGRAM_CORE_API_URL||'').replace(/\\/+$/,'');
+async function tcRequest(path,method='GET',body){
+ const auth=window.telegramCoreAuth;
+ const {data,error}=await auth.supabase.auth.getSession();
+ if(error)throw error;
+ const token=data.session?.access_token;
+ if(!token)throw new Error('Сессия сайта не найдена. Войдите через TelegramCore заново.');
+ const response=await fetch(TC_API+path,{method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
+ const result=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(result.error||'Ошибка сервера '+response.status);
+ return result;
+}
+async function tcRefresh(){
+ const btn=document.querySelector('[data-connect-telegram]');
+ const note=document.querySelector('.telegram-connect-note');
+ if(!btn||!note||!TC_API)return;
+ try{
+  const s=await tcRequest('/v1/telegram/status');
+  btn.querySelector('span').textContent=s.connected?'Telegram подключён':'Подключить Telegram';
+  btn.dataset.connected=s.connected?'1':'0';
+  note.textContent=s.connected?'Личный Telegram подключён к серверу. Номер заканчивается на '+(s.phoneLast4||'****')+'.':'Подключите личный Telegram-аккаунт к серверу для работы с ним.';
+ }catch(e){note.textContent='Не удалось проверить сервер: '+e.message}
+}
+async function connectTelegramAccount(){
+ if(!TC_API){toast('API сервера ещё не настроен.');return}
+ const btn=document.querySelector('[data-connect-telegram]');
+ const note=document.querySelector('.telegram-connect-note');
+ if(btn)btn.disabled=true;
+ try{
+  const state=await tcRequest('/v1/telegram/status');
+  if(state.connected){
+   if(!confirm('Отключить личный Telegram от сервера?'))return;
+   await tcRequest('/v1/telegram/session','DELETE');
+   toast('Telegram отключён');
+   await tcRefresh();
+   return;
+  }
+  const phone=prompt('Номер Telegram в международном формате (+996...)');
+  if(!phone)return;
+  if(note)note.textContent='Запрашиваем код Telegram…';
+  await tcRequest('/v1/telegram/auth/start','POST',{phone});
+  const code=prompt('Введите код подтверждения из Telegram');
+  if(!code)return;
+  let result=await tcRequest('/v1/telegram/auth/verify','POST',{code});
+  if(result.status==='PASSWORD_REQUIRED'){
+   const password=prompt('Введите пароль двухэтапной проверки Telegram. Он используется только для текущей авторизации.');
+   if(!password)return;
+   result=await tcRequest('/v1/telegram/auth/password','POST',{password});
+  }
+  if(!result.connected)throw new Error('Telegram не подтвердил подключение');
+  toast('Telegram подключён к серверу');
+  await tcRefresh();
+ }catch(e){
+  const messages={INVALID_PHONE:'Неверный формат номера.',AUTH_EXPIRED:'Код истёк. Начните подключение заново.',PHONE_CODE_INVALID:'Неверный код Telegram.',PHONE_CODE_EXPIRED:'Код Telegram истёк.',PASSWORD_HASH_INVALID:'Неверный пароль двухэтапной проверки.'};
+  const msg=messages[e.message]||e.message;
+  if(note)note.textContent='Ошибка подключения: '+msg;
+  toast(msg);
+ }finally{if(btn)btn.disabled=false}
+}
 function openSet(gid){
- renderSet();$('ss').classList.add('on');$('ssl').scrollTop=0;void refreshTelegramStatus();
+ renderSet();$('ss').classList.add('on');$('ssl').scrollTop=0;tcRefresh();void refreshTelegramStatus();
  if(gid)setTimeout(()=>{const el=$('ssl').querySelector('[data-gid="'+gid+'"]');if(el){const L=$('ssl');L.scrollTo({top:Math.max(0,el.getBoundingClientRect().top-L.getBoundingClientRect().top+L.scrollTop-6),behavior:'smooth'})}},380);
 }
 $('dSet').onclick=()=>openSet();
