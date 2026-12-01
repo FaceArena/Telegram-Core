@@ -216,9 +216,22 @@ async function runGroq(messages, allowTelegramTools=false) {
     method:'POST',headers:{Authorization:'Bearer '+GROQ_API_KEY,'Content-Type':'application/json'},
     body:JSON.stringify(payload)
   });
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok) throw new Error(data.error?.message||'GROQ_REQUEST_FAILED');
-  return data.choices?.[0]?.message;
+  const raw=await response.text();
+  let data={};
+  try { data=raw?JSON.parse(raw):{}; } catch { data={}; }
+  if(!response.ok) {
+    const err=new Error(safeText(data.error?.message||raw||'Groq returned an empty error response',300));
+    err.providerStatus=response.status;
+    err.providerCode=safeText(data.error?.code||data.error?.type||'',100);
+    throw err;
+  }
+  const message=data.choices?.[0]?.message;
+  if(!message) {
+    const err=new Error('Groq response did not contain choices[0].message');
+    err.providerStatus=response.status;
+    throw err;
+  }
+  return message;
 }
 app.post('/v1/ai/chat', {config:{rateLimit:{max:12,timeWindow:'1 minute'}}}, async(request,reply)=>{
   // AI chat is available to guests. A valid account is required only for Telegram tools.
@@ -270,8 +283,21 @@ app.post('/v1/ai/chat', {config:{rateLimit:{max:12,timeWindow:'1 minute'}}}, asy
     }
     return {reply:'Я выполнил несколько шагов, но достиг лимита действий за один запрос. Уточни, что продолжить.',model:GROQ_MODEL};
   } catch(err) {
-    request.log.error({err:errorCode(err)},'AI request failed');
-    return reply.code(502).send({error:'AI_REQUEST_FAILED',detail:safeText(err.message,300)});
+    const diagnostic={
+      provider:'groq',
+      model:GROQ_MODEL,
+      httpStatus:Number.isInteger(err?.providerStatus)?err.providerStatus:null,
+      providerCode:safeText(err?.providerCode||'',100)||null,
+      errorName:safeText(err?.name||'Error',80),
+      message:safeText(err?.message||'Unknown AI provider error',300)
+    };
+    request.log.error(diagnostic,'AI request failed');
+    return reply.code(502).send({
+      error:'AI_REQUEST_FAILED',
+      detail:diagnostic.httpStatus
+        ? 'Groq HTTP '+diagnostic.httpStatus+': '+diagnostic.message
+        : diagnostic.message
+    });
   }
 });
 app.get('/v1/telegram/chats',async(request,reply)=>{
