@@ -730,7 +730,7 @@ function sch(){const opt=(l,k,list)=>({l,v:S[k],f:()=>pick(l,list,S[k],x=>{S[k]=
 let SC=[];
 function renderSet(){
  const a=acc();SC=sch();
- const prof=`<section class="set-profile"><div class="gp set-card"><button class="r prof" data-g="p"><i class="av">${esc((a.name[0]||'?').toUpperCase())}</i><span><b>${esc(a.name)}</b><em>Локальный профиль</em></span>${CH}</button><button class="r" id="tcTelegramAction" data-tc-action="connect"><span><b>Личный Telegram</b><em id="tcTelegramStatus">Проверка подключения…</em></span><span id="tcTelegramActionLabel">Подключить</span></button></div></section>`;
+ const prof=`<section class="set-profile"><div class="gp set-card"><button class="r prof" data-g="p"><i class="av">${esc((a.name[0]||'?').toUpperCase())}</i><span><b>${esc(a.name)}</b><em>Локальный профиль</em></span>${CH}</button></div></section>`;
  $('ssl').innerHTML=prof+SC.map((g,gi)=>{
   const title=g[0]||'Управление аккаунтом';
   const rows=g[1].map((r,ri)=>{
@@ -738,11 +738,9 @@ function renderSet(){
   }).join('');
   return `<section class="set-section"${g[2]?` data-gid="${g[2]}"`:''}><div class="set-heading">${title}</div><div class="gp set-card">${rows}</div></section>`
  }).join('')+'<p class="ver">ВЕРСИЯ 1.1.0</p>';
- tcRefreshTelegramStatus();
 }
 $('ssl').onclick=e=>{
  const b=e.target.closest('.r');if(!b)return;hap();
- if(b.dataset.tcAction){if(b.dataset.tcAction==='disconnect')tcDisconnectTelegram();else tcConnectTelegram();return}
  if(b.dataset.g==='p'){ask('Имя аккаунта',acc().name,x=>{if(x){acc().name=x;commit()}});return}
  const r=SC[b.dataset.g][1][b.dataset.r];
  if(r.sw==='notif'){
@@ -782,93 +780,7 @@ async function tcRequest(path,method='GET',body){
   error.status=response.status;
   throw error;
  }
-
  return result;
-}
-function tcTelegramError(err){
- const code=String(err?.message||'');
- const map={
-  AUTH_REQUIRED:'Сначала войдите в аккаунт TelegramCore.',
-  INVALID_PHONE:'Проверьте номер телефона в международном формате.',
-  AUTH_EXPIRED:'Время авторизации истекло. Начните подключение заново.',
-  PHONE_CODE_INVALID:'Неверный код Telegram. Проверьте код и попробуйте снова.',
-  PHONE_CODE_EXPIRED:'Код Telegram истёк. Запросите новый код.',
-  SESSION_PASSWORD_NEEDED:'Нужно ввести пароль двухэтапной проверки.',
-  PASSWORD_HASH_INVALID:'Неверный пароль двухэтапной проверки.',
-  NETWORK_ERROR:'Не удалось связаться с сервером. Проверьте интернет.',
-  REQUEST_TIMEOUT:'Сервер не ответил вовремя.'
- };
- return map[code]||err?.detail||'Не удалось выполнить действие. Проверьте данные и попробуйте снова.';
-}
-async function tcRefreshTelegramStatus(){
- const status=$('tcTelegramStatus'),action=$('tcTelegramAction'),label=$('tcTelegramActionLabel');
- if(!status||!action||!label)return;
- try{
-  const data=await tcRequest('/v1/telegram/status');
-  if(data.connected){
-   status.textContent='Подключён •••• '+(data.phoneLast4||'');
-   label.textContent='Отключить';
-   action.dataset.tcAction='disconnect';
-  }else{
-   status.textContent='Не подключён';
-   label.textContent='Подключить';
-   action.dataset.tcAction='connect';
-  }
- }catch(err){
-  status.textContent=err.message==='AUTH_REQUIRED'?'Войдите в аккаунт TelegramCore':'Статус подключения недоступен';
-  label.textContent='Подключить';
-  action.dataset.tcAction='connect';
- }
-}
-function tcConnectTelegram(){
- dialog('<h4>Подключение Telegram</h4><p class="muted">Введите номер телефона в международном формате. Telegram отправит код подтверждения.</p><input class="di2" id="tcPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+996…"><button class="sv" id="tcPhoneNext">Получить код</button>',el=>{
-  const input=el.querySelector('#tcPhone'),btn=el.querySelector('#tcPhoneNext');
-  setTimeout(()=>input.focus(),250);
-  btn.onclick=async()=>{
-   const phone=input.value.trim();if(!phone){toast('Введите номер телефона');return}
-   btn.disabled=true;btn.textContent='Отправка…';
-   try{
-    await tcRequest('/v1/telegram/auth/start','POST',{phone});
-    closeDlg();tcVerifyTelegramCode();
-   }catch(err){btn.disabled=false;btn.textContent='Получить код';toast(tcTelegramError(err))}
-  };
- });
-}
-function tcVerifyTelegramCode(){
- dialog('<h4>Код подтверждения</h4><p class="muted">Введите код, который Telegram отправил для входа в аккаунт.</p><input class="di2" id="tcCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Код из Telegram"><button class="sv" id="tcCodeNext">Подтвердить</button>',el=>{
-  const input=el.querySelector('#tcCode'),btn=el.querySelector('#tcCodeNext');
-  setTimeout(()=>input.focus(),250);
-  btn.onclick=async()=>{
-   const code=input.value.trim();if(!/^\d{4,8}$/.test(code)){toast('Введите код из Telegram');return}
-   btn.disabled=true;btn.textContent='Проверка…';
-   try{
-    const result=await tcRequest('/v1/telegram/auth/verify','POST',{code});
-    if(result.status==='PASSWORD_REQUIRED'){closeDlg();tcVerifyTelegramPassword();return}
-    closeDlg();toast('Личный Telegram подключён');tcRefreshTelegramStatus();addLog('Подключён личный Telegram');
-   }catch(err){btn.disabled=false;btn.textContent='Подтвердить';toast(tcTelegramError(err))}
-  };
- });
-}
-function tcVerifyTelegramPassword(){
- dialog('<h4>Пароль двухэтапной проверки</h4><p class="muted">У аккаунта включена дополнительная защита Telegram. Пароль передаётся серверу по защищённому соединению и не сохраняется.</p><input class="di2" id="tcPassword" type="password" autocomplete="current-password" placeholder="Пароль 2FA"><button class="sv" id="tcPasswordNext">Завершить подключение</button>',el=>{
-  const input=el.querySelector('#tcPassword'),btn=el.querySelector('#tcPasswordNext');
-  setTimeout(()=>input.focus(),250);
-  btn.onclick=async()=>{
-   const password=input.value;if(!password){toast('Введите пароль двухэтапной проверки');return}
-   btn.disabled=true;btn.textContent='Проверка…';
-   try{
-    await tcRequest('/v1/telegram/auth/password','POST',{password});
-    input.value='';closeDlg();toast('Личный Telegram подключён');tcRefreshTelegramStatus();addLog('Подключён личный Telegram');
-   }catch(err){btn.disabled=false;btn.textContent='Завершить подключение';toast(tcTelegramError(err))}
-  };
- });
-}
-async function tcDisconnectTelegram(){
- if(!confirm('Отключить личный Telegram от TelegramCore? Сама сессия будет удалена с сервера.'))return;
- try{
-  await tcRequest('/v1/telegram/session','DELETE');
-  toast('Telegram отключён');addLog('Отключён личный Telegram');tcRefreshTelegramStatus();
- }catch(err){toast(tcTelegramError(err))}
 }
 function openSet(gid){
  renderSet();$('ss').classList.add('on');$('ssl').scrollTop=0;
