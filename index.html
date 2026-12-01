@@ -852,7 +852,7 @@ async function tcTelegramAction(action){
    const phone=$('tcTelegramPhone').value.trim();
    data=await tcRequest('/v1/telegram/auth/start','POST',{phone});
    $('tcTelegramCodeWrap').hidden=false;$('tcTelegramCode').focus();
-   tcTelegramMessage('Код отправлен в Telegram. Срок действия — 5 минут.');
+   tcTelegramMessage((data.deliveryHint||'Telegram принял запрос на отправку кода.')+' Срок действия запроса — 5 минут.');
   }else if(action==='verify'){
    data=await tcRequest('/v1/telegram/auth/verify','POST',{code:$('tcTelegramCode').value.trim()});
    if(data.status==='PASSWORD_REQUIRED'){$('tcTelegramPasswordWrap').hidden=false;$('tcTelegramPassword').focus();tcTelegramMessage('Telegram запросил пароль двухэтапной аутентификации.')}
