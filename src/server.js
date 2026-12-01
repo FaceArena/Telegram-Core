@@ -161,7 +161,7 @@ app.post('/v1/telegram/auth/verify', async(request,reply)=>{
   const code=String(request.body?.code||'').replace(/\s/g,'');
   if(!/^\d{4,8}$/.test(code))return reply.code(400).send({error:'INVALID_CODE'});
   try {
-    await item.client.signIn({phoneNumber:item.phone,phoneCodeHash:item.phoneCodeHash,phoneCode:code});
+    await item.client.invoke(new Api.auth.SignIn({phoneNumber:item.phone,phoneCodeHash:item.phoneCodeHash,phoneCode:code}));
     const result=await persistSession(user,item.client,item.phone);
     return result;
   } catch(err) {
@@ -178,7 +178,7 @@ app.post('/v1/telegram/auth/password', async(request,reply)=>{
   const password=String(request.body?.password||'');
   if(!password || password.length>256)return reply.code(400).send({error:'INVALID_PASSWORD'});
   try {
-    await item.client.signInWithPassword({password:async()=>password,onError:async()=>{}});
+    await item.client.signInWithPassword({apiId,apiHash:TELEGRAM_API_HASH},{password:async()=>password,onError:async(err)=>{throw err;}});
     return await persistSession(user,item.client,item.phone);
   } catch(err) {
     request.log.warn({err:errorCode(err)},'Telegram 2FA verification failed');
