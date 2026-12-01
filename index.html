@@ -801,9 +801,9 @@ function renderSet(){
  const businessPanel=`<section class="set-section tc-business-panel">
  <div class="set-heading">Telegram Business · Ассистент</div>
  <div class="gp set-card biz-card">
-  <div class="biz-subhead">Привязка бота без QR</div>
-  <p class="biz-empty">Создай одноразовый код, затем отправь его боту командой /link КОД. Код действует 10 минут.</p>
-  <button type="button" class="telegram-connect" id="botPairingCreate">Создать код привязки</button>
+  <div class="biz-subhead">Вход через Telegram</div>
+  <p class="biz-empty">Авторизуйся через Telegram — сайт проверит подпись и выдаст одноразовый код для привязки именно твоего аккаунта. Код действует 10 минут.</p>
+  <div id="botTelegramLogin"></div>
   <div id="botPairingResult" class="tc-error" role="status" aria-live="polite"></div>
  </div>
  <div class="gp set-card biz-card">
@@ -852,6 +852,7 @@ function renderSet(){
   return `<section class="set-section"${g[2]?` data-gid="${g[2]}"`:''}><div class="set-heading">${title}</div><div class="gp set-card">${rows}</div></section>`
  }).join('')+'<p class="ver">ВЕРСИЯ 1.1.0</p>';
  tcBusinessRefresh().catch(()=>{});
+ tcBotInitLoginWidget().catch(()=>{});
 }
 $('ssl').onclick=e=>{
  const pairingButton=e.target.closest('#botPairingCreate');if(pairingButton){tcBotCreatePairingCode().catch(err=>tcBotPairingMessage(err.message,true));return}
@@ -928,13 +929,35 @@ async function tcBusinessRefresh(){
  }catch(err){status.textContent='Не удалось загрузить настройки Business';tcBusinessMessage(err.detail||err.message||'Ошибка загрузки',true);}
 }
 function tcBotPairingMessage(message,isError=false){const el=$('botPairingResult');if(el){el.textContent=message||'';el.classList.toggle('error',!!isError)}}
-async function tcBotCreatePairingCode(){
- const button=$('botPairingCreate');button.disabled=true;
+async function tcBotInitLoginWidget(){
+ const host=$('botTelegramLogin');if(!host||host.dataset.ready==='1')return;
+ host.dataset.ready='1';
  try{
-  const data=await tcRequest('/v1/telegram/bot/pairing-code','POST');
-  tcBotPairingMessage('Код: '+data.code+' · действует 10 минут. Открой бота и отправь: /link '+data.code);
- }catch(err){tcBotPairingMessage(err.detail||err.message||'Не удалось создать код',true);}
- finally{button.disabled=false;}
+  await window.telegramCoreAuthReady;
+  const cfg=await tcRequest('/v1/telegram/bot/login-config');
+  window.onTelegramAuth=async telegramAuth=>{
+   host.innerHTML='<span class="biz-empty">Проверяем вход через Telegram…</span>';
+   try{
+    const data=await tcRequest('/v1/telegram/bot/pairing-code','POST',{telegramAuth});
+    host.innerHTML='<span class="biz-empty">Вход подтверждён: '+esc(telegramAuth.first_name||'Telegram')+'</span>';
+    tcBotPairingMessage('Код: '+data.code+' · действует 10 минут. Отправь боту: /link '+data.code);
+   }catch(err){
+    host.innerHTML='';
+    tcBotPairingMessage(err.detail||err.message||'Не удалось подтвердить вход через Telegram',true);
+   }
+  };
+  const script=document.createElement('script');
+  script.async=true;
+  script.src='https://telegram.org/js/telegram-widget.js?22';
+  script.dataset.telegramLogin=cfg.botUsername;
+  script.dataset.size='large';
+  script.dataset.onauth='onTelegramAuth(user)';
+  script.dataset.requestAccess='write';
+  host.appendChild(script);
+ }catch(err){
+  host.dataset.ready='0';
+  tcBotPairingMessage('Не удалось загрузить вход Telegram: '+(err.detail||err.message||'ошибка сервера'),true);
+ }
 }
 function tcBusinessMessage(message,isError=false){const el=$('bizError');if(el){el.textContent=message||'';el.classList.toggle('error',!!isError)}}
 async function tcBusinessSave(){
