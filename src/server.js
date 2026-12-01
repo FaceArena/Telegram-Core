@@ -500,19 +500,33 @@ app.post('/v1/telegram/auth/start', {config:{rateLimit:{max:6,timeWindow:'1 minu
   try {
     await client.connect();
     const sent=await client.sendCode({apiId,apiHash:TELEGRAM_API_HASH},normalized);
-    const deliveryType=String(sent?.type?.className||sent?.type?.constructor?.name||'unknown');
+    const tlName=value=>String(value?.className||value?.constructor?.className||value?.constructor?.name||'unknown');
+    const deliveryType=tlName(sent?.type);
+    const nextDeliveryType=sent?.nextType?tlName(sent.nextType):null;
     const deliveryHints={
-      SentCodeTypeApp:'Telegram доставляет код в чат Telegram на одном из уже авторизованных устройств. Открой Telegram и проверь служебный чат Telegram.',
-      SentCodeTypeSms:'Telegram отправил код по SMS на указанный номер.',
-      SentCodeTypeCall:'Telegram отправит автоматический голосовой звонок с кодом.',
-      SentCodeTypeFlashCall:'Telegram использует входящий звонок: проверь номер звонящего согласно подсказке Telegram.',
-      SentCodeTypeMissedCall:'Telegram использует пропущенный звонок: проверь номер входящего вызова.',
-      SentCodeTypeEmailCode:'Telegram отправил код на привязанный адрес электронной почты.'
+      SentCodeTypeApp:'Telegram выбрал подтверждение через служебный чат на уже авторизованном устройстве.',
+      SentCodeTypeSms:'Telegram выбрал отправку SMS. Если SMS не пришло, это не подтверждение доставки оператором.',
+      SentCodeTypeCall:'Telegram выбрал автоматический голосовой звонок.',
+      SentCodeTypeFlashCall:'Telegram выбрал проверку по входящему звонку.',
+      SentCodeTypeMissedCall:'Telegram выбрал подтверждение пропущенным звонком.',
+      SentCodeTypeEmailCode:'Telegram выбрал код на привязанный адрес электронной почты.',
+      SentCodeTypeFirebaseSms:'Telegram выбрал SMS через Firebase.',
+      SentCodeTypeSmsWord:'Telegram выбрал подтверждение кодовым словом из SMS.',
+      SentCodeTypeSmsPhrase:'Telegram выбрал подтверждение фразой из SMS.',
+      SentCodeTypeFragmentSms:'Telegram выбрал SMS через Fragment.',
+      SentCodeTypeSetUpEmailRequired:'Telegram требует настроить адрес электронной почты для подтверждения.'
     };
-    const deliveryHint=deliveryHints[deliveryType]||('Telegram принял запрос, тип доставки: '+deliveryType+'. Проверь Telegram на других авторизованных устройствах и доступные способы подтверждения.');
-    request.log.info({deliveryType,hasNextType:!!sent?.nextType},'Telegram auth code delivery selected');
+    const deliveryHint=deliveryHints[deliveryType]||('Telegram вернул неизвестный способ подтверждения ('+deliveryType+'). Не считай код доставленным.');
+    const diagnostic={
+      deliveryType,
+      nextDeliveryType,
+      timeout:Number.isFinite(sent?.timeout)?sent.timeout:null,
+      phoneRegistered:typeof sent?.phoneRegistered==='boolean'?sent.phoneRegistered:null,
+      hasPhoneCodeHash:!!sent?.phoneCodeHash
+    };
+    request.log.info(diagnostic,'Telegram auth code request accepted by Telegram API');
     pending.set(user.id,{client,phone:normalized,phoneCodeHash:sent.phoneCodeHash,stage:'code',busy:false,expiresAt:Date.now()+PENDING_TTL});
-    return {status:'CODE_SENT',deliveryType,deliveryHint,expiresIn:300};
+    return {status:'CODE_SENT',...diagnostic,deliveryHint,expiresIn:300};
   } catch(err) {
     await disposeClient(client);
     request.log.warn({code:errorCode(err)},'Telegram send code failed');
