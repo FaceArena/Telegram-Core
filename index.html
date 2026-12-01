@@ -2,6 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
+<script src="./telegramcore-config.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="light dark">
@@ -710,7 +711,7 @@ function renderSet(){
  }).join('')+'<p class="ver">ВЕРСИЯ 1.1.0</p>';
 }
 $('ssl').onclick=e=>{
- if(e.target.closest('[data-connect-telegram]')){hap();toast('Сервер авторизации Telegram ещё не подключён');return}
+ if(e.target.closest('[data-connect-telegram]')){hap();connectTelegramAccount();return}
  const b=e.target.closest('.r');if(!b)return;hap();
  if(b.dataset.g==='p'){ask('Имя аккаунта',acc().name,x=>{if(x){acc().name=x;commit()}});return}
  const r=SC[b.dataset.g][1][b.dataset.r];
@@ -729,8 +730,76 @@ $('ssl').onclick=e=>{
   return}
  if(r.f)r.f()};
 const closeSS=()=>document.querySelectorAll('.ss').forEach(e=>e.classList.remove('on'));
+const TELEGRAM_API_BASE=String(window.TELEGRAM_CORE_API_URL||'').replace(/\\/+$/,'');
+async function telegramApi(path,method='GET',body){
+ const auth=window.telegramCoreAuth;
+ const {data,error}=await auth?.supabase?.auth?.getSession?.()||{};
+ if(error)throw error;
+ const token=data?.session?.access_token;
+ if(!token)throw new Error('Сессия сайта не найдена. Перезайдите через Telegram.');
+ const response=await fetch(TELEGRAM_API_BASE+path,{method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
+ const result=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(result.error||'Ошибка сервера ('+response.status+')');
+ return result;
+}
+function telegramConnectMessage(error){
+ const map={AUTH_REQUIRED:'Сначала войдите в TelegramCore.',INVALID_SESSION:'Сессия сайта истекла. Войдите заново.',INVALID_PHONE:'Введите номер в международном формате, например +996...',AUTH_EXPIRED:'Время подтверждения истекло. Начните подключение заново.',PHONE_CODE_INVALID:'Неверный код Telegram.',PHONE_CODE_EXPIRED:'Код Telegram истёк. Запросите новый.',PASSWORD_HASH_INVALID:'Неверный пароль двухэтапной проверки.'};
+ return map[error]||String(error||'Неизвестная ошибка');
+}
+async function refreshTelegramStatus(){
+ const button=document.querySelector('[data-connect-telegram]');
+ const note=document.querySelector('.telegram-connect-note');
+ if(!button||!note||!TELEGRAM_API_BASE)return;
+ try{
+  const status=await telegramApi('/v1/telegram/status');
+  if(status.connected){
+   button.querySelector('span').textContent='Telegram подключён';
+   note.textContent='Личный Telegram-аккаунт подключён к серверу. Последние цифры номера: '+(status.phoneLast4||'не указаны')+'.';
+   button.dataset.connected='1';
+  }else{
+   button.querySelector('span').textContent='Подключить Telegram';
+   note.textContent='Подключите личный Telegram-аккаунт, чтобы сервер мог работать с ним.';
+   button.dataset.connected='0';
+  }
+ }catch(err){note.textContent='Не удалось проверить соединение с сервером: '+telegramConnectMessage(err.message)}
+}
+async function connectTelegramAccount(){
+ if(!TELEGRAM_API_BASE){toast('Сервер ещё не опубликован: не задан адрес API.');return}
+ const button=document.querySelector('[data-connect-telegram]');
+ const note=document.querySelector('.telegram-connect-note');
+ if(button)button.disabled=true;
+ try{
+  const current=await telegramApi('/v1/telegram/status');
+  if(current.connected){
+   if(!confirm('Telegram уже подключён. Отключить этот аккаунт от сервера?'))return;
+   await telegramApi('/v1/telegram/session','DELETE');
+   toast('Telegram отключён от сервера');
+   await refreshTelegramStatus();
+   return;
+  }
+  const phone=prompt('Введите номер Telegram в международном формате (+996...)');
+  if(!phone)return;
+  if(note)note.textContent='Отправляем код подтверждения…';
+  await telegramApi('/v1/telegram/auth/start','POST',{phone});
+  const code=prompt('Введите код, который Telegram отправил в приложение или SMS');
+  if(!code)return;
+  let result=await telegramApi('/v1/telegram/auth/verify','POST',{code});
+  if(result.status==='PASSWORD_REQUIRED'){
+   const password=prompt('Введите пароль двухэтапной проверки Telegram');
+   if(!password)return;
+   result=await telegramApi('/v1/telegram/auth/password','POST',{password});
+  }
+  if(!result.connected)throw new Error('Telegram не подтвердил подключение');
+  toast('Личный Telegram подключён к серверу');
+  await refreshTelegramStatus();
+ }catch(err){
+  const message=telegramConnectMessage(err.message);
+  if(note)note.textContent='Ошибка подключения: '+message;
+  toast(message);
+ }finally{if(button)button.disabled=false}
+}
 function openSet(gid){
- renderSet();$('ss').classList.add('on');$('ssl').scrollTop=0;
+ renderSet();$('ss').classList.add('on');$('ssl').scrollTop=0;void refreshTelegramStatus();
  if(gid)setTimeout(()=>{const el=$('ssl').querySelector('[data-gid="'+gid+'"]');if(el){const L=$('ssl');L.scrollTo({top:Math.max(0,el.getBoundingClientRect().top-L.getBoundingClientRect().top+L.scrollTop-6),behavior:'smooth'})}},380);
 }
 $('dSet').onclick=()=>openSet();
