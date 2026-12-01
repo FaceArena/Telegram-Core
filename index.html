@@ -801,6 +801,12 @@ function renderSet(){
  const businessPanel=`<section class="set-section tc-business-panel">
  <div class="set-heading">Telegram Business · Ассистент</div>
  <div class="gp set-card biz-card">
+  <div class="biz-subhead">Привязка бота без QR</div>
+  <p class="biz-empty">Создай одноразовый код, затем отправь его боту командой /link КОД. Код действует 10 минут.</p>
+  <button type="button" class="telegram-connect" id="botPairingCreate">Создать код привязки</button>
+  <div id="botPairingResult" class="tc-error" role="status" aria-live="polite"></div>
+ </div>
+ <div class="gp set-card biz-card">
   <div class="biz-head"><div><b>Управление ассистентом</b><p id="bizStatus">Проверяем подключение Business…</p></div><label class="biz-switch"><input id="bizEnabled" type="checkbox"><span></span></label></div>
   <label class="biz-label" for="bizMode">Режим ответа</label>
   <select id="bizMode" class="tc-field"><option value="auto">Автоматически отвечать</option><option value="approval">Сначала подтверждать ответ</option><option value="draft">Только готовить черновики</option></select>
@@ -848,6 +854,7 @@ function renderSet(){
  tcBusinessRefresh().catch(()=>{});
 }
 $('ssl').onclick=e=>{
+ const pairingButton=e.target.closest('#botPairingCreate');if(pairingButton){tcBotCreatePairingCode().catch(err=>tcBotPairingMessage(err.message,true));return}
  const draftButton=e.target.closest('[data-biz-draft]');if(draftButton){tcBusinessDraftAction(draftButton.dataset.bizDraft,draftButton.dataset.action).catch(err=>tcBusinessMessage(err.detail||err.message,true));return}
  const chatButton=e.target.closest('[data-biz-chat]');if(chatButton){tcBusinessOpenChat(chatButton.dataset.bizChat).catch(err=>tcBusinessMessage(err.detail||err.message,true));return}
  const methodButton=e.target.closest('[data-tc-method]');if(methodButton){tcTelegramMethod(methodButton.dataset.tcMethod);return}
@@ -919,6 +926,15 @@ async function tcBusinessRefresh(){
   $('bizDrafts').innerHTML=(drafts.drafts||[]).length?(drafts.drafts||[]).map(d=>`<div class="biz-item"><div><b>${esc(d.draft_text)}</b><small>Чат ${esc(d.chat_id)} · ${new Date(d.created_at).toLocaleString()}</small></div><div class="biz-actions">${$('bizMode').value==='draft'?'<button class="primary" data-biz-draft="'+esc(d.id)+'" data-action="copy">Копировать</button>':'<button class="primary" data-biz-draft="'+esc(d.id)+'" data-action="approve">Отправить</button>'}<button data-biz-draft="${esc(d.id)}" data-action="reject">Отклонить</button></div></div>`).join(''):'<p class="biz-empty">Нет ожидающих черновиков.</p>';
   $('bizChats').innerHTML=(chats.chats||[]).length?(chats.chats||[]).map(c=>`<button class="biz-item" data-biz-chat="${esc(c.chat_id)}"><span><b>${esc(c.last_message||'Сообщение')}</b><small>${esc(c.chat_id)} · ${Number(c.message_count)||0} сообщений</small></span><small>${c.last_at?new Date(c.last_at).toLocaleString():''}</small></button>`).join(''):'<p class="biz-empty">Пока нет сохранённых Business-диалогов. Они появятся после первого обработанного сообщения.</p>';
  }catch(err){status.textContent='Не удалось загрузить настройки Business';tcBusinessMessage(err.detail||err.message||'Ошибка загрузки',true);}
+}
+function tcBotPairingMessage(message,isError=false){const el=$('botPairingResult');if(el){el.textContent=message||'';el.classList.toggle('error',!!isError)}}
+async function tcBotCreatePairingCode(){
+ const button=$('botPairingCreate');button.disabled=true;
+ try{
+  const data=await tcRequest('/v1/telegram/bot/pairing-code','POST');
+  tcBotPairingMessage('Код: '+data.code+' · действует 10 минут. Открой бота и отправь: /link '+data.code);
+ }catch(err){tcBotPairingMessage(err.detail||err.message||'Не удалось создать код',true);}
+ finally{button.disabled=false;}
 }
 function tcBusinessMessage(message,isError=false){const el=$('bizError');if(el){el.textContent=message||'';el.classList.toggle('error',!!isError)}}
 async function tcBusinessSave(){
