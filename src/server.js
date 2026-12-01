@@ -792,5 +792,9 @@ app.addHook('onClose',async()=>{clearInterval(cleanup);for(const c of [...[...pe
 }
 await app.listen({port:Number(PORT),host:'0.0.0.0'});
 await businessSecretary.configureWebhook().catch(err => {
-  app.log.error({ code: String(err?.message || 'WEBHOOK_SETUP_FAILED').slice(0, 120) }, 'Telegram Business webhook setup failed');
+  app.log.error({
+    code: String(err?.message || 'WEBHOOK_SETUP_FAILED').slice(0, 120),
+    telegramStatus: err?.telegramStatus || null,
+    telegramDescription: String(err?.telegramDescription || '').slice(0, 200)
+  }, 'Telegram Business webhook setup failed');
 });
