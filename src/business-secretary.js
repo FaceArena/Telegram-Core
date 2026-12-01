@@ -232,9 +232,12 @@ export function registerBusinessSecretary(app, { rpc, runCloudflareAI, requireUs
     const settings = await ownerSettings(telegramUserId);
     if (settings && awaitingInstructions.has(telegramUserId) && !text.startsWith('/')) {
       awaitingInstructions.delete(telegramUserId);
+      const instructions = text.slice(0, 3000);
       await rpc('tc_bot_update_preferences', { p_user_id: settings.user_id, p_assistant_enabled: settings.assistant_enabled !== false,
-        p_instructions: text.slice(0, 3000), p_tone: settings.tone || 'natural',
+        p_instructions: instructions, p_tone: settings.tone || 'natural',
         p_response_length: settings.response_length || 'balanced', p_language: settings.language || 'auto' });
+      await rpc('tc_business_update_settings', { p_user_id: settings.user_id, p_assistant_enabled: settings.assistant_enabled !== false,
+        p_mode: settings.mode || 'auto', p_instructions: instructions });
       return botApi('sendMessage', { chat_id: chatId, text: '✅ Инструкции ИИ сохранены.' });
     }
     if (!settings) {
