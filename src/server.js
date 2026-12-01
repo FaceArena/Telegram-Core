@@ -199,5 +199,5 @@ const cleanup=setInterval(()=>{
   for(const [id,item] of pending) if(item.expiresAt<Date.now()){item.client.disconnect().catch(()=>{});pending.delete(id);}
 },30000);
 cleanup.unref();
-app.addHook('onClose',async()=>{clearInterval(cleanup);for(const c of [...pending.values(),...liveClients.values()])await c.client?.disconnect?.().catch(()=>{});});
+app.addHook('onClose',async()=>{clearInterval(cleanup);for(const c of [...pending.values(),...liveClients.values()])await c.disconnect?.().catch(()=>{});});
 await app.listen({port:Number(PORT),host:'0.0.0.0'});
