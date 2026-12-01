@@ -932,7 +932,28 @@ async function tcTelegramAction(action){
    tcTelegramMessage('Аккаунт отключён.');await tcTelegramRefresh();
   }
  }catch(err){
-  if(action==='qr-status'&&(['AUTH_EXPIRED','AUTH_TOKEN_EXPIRED'].includes(err.message)||([400,401,403,410].includes(err.status)))){tcTelegramStopQrPoll();$('tcQrCode').innerHTML='';tcQrLastUrl='';tcTelegramMessage('QR-вход остановлен: '+(err.detail||err.message||'создай новый QR-код'),true);return}
+  if(action==='qr-status'&&err.message==='SESSION_SAVE_FAILED'){
+   // Telegram may already have accepted the QR scan. Keep polling so the backend
+   // can retry the Supabase write; never tell the user that login failed here.
+   tcTelegramMessage('Telegram подтвердил вход. Сохраняю сессию, подожди несколько секунд…');
+   return;
+  }
+  if(action==='qr-status'&&(['AUTH_EXPIRED','AUTH_TOKEN_EXPIRED'].includes(err.message)||([400,401,403,410].includes(err.status)))){
+   // The successful response can be lost after the server has persisted the session.
+   // Verify durable status before stopping the QR flow.
+   try{
+    const saved=await tcRequest('/v1/telegram/status');
+    if(saved.connected){
+     tcTelegramStopQrPoll();$('tcQrPanel').hidden=true;
+     tcTelegramMessage('Аккаунт успешно подключён.');
+     await tcTelegramRefresh();
+     return;
+    }
+   }catch(statusError){}
+   tcTelegramStopQrPoll();$('tcQrCode').innerHTML='';tcQrLastUrl='';
+   tcTelegramMessage('QR-вход не завершён. Создай новый QR-код и попробуй ещё раз.',true);
+   return;
+  }
   const messages={AUTH_REQUIRED:'Не удалось создать сессию TelegramCore. Проверь, включены ли анонимные входы в Supabase Auth.',INVALID_PHONE:'Проверь номер телефона и международный код.',AUTH_EXPIRED:'Время ожидания входа истекло. Запроси новый код.',PHONE_CODE_INVALID:'Неверный код подтверждения.',PHONE_CODE_EXPIRED:'Код подтверждения истёк.',SESSION_PASSWORD_NEEDED:'Нужен пароль двухэтапной аутентификации.',PASSWORD_HASH_INVALID:'Неверный пароль двухэтапной аутентификации.',INVALID_CODE:'Введите код из 4–8 цифр.',INVALID_PASSWORD:'Введите пароль двухэтапной аутентификации.',CODE_REQUIRED:'Сначала введите код подтверждения.',AUTH_IN_PROGRESS:'Предыдущий запрос ещё выполняется. Подождите несколько секунд.',PHONE_NUMBER_INVALID:'Telegram не принял номер телефона.',PHONE_NUMBER_FLOOD:'Слишком много попыток для этого номера. Попробуйте позже.',RESEND_NOT_READY:'Telegram пока не разрешил повторную отправку. Подождите указанное время.',NO_ALTERNATE_DELIVERY:'Telegram не предложил другой способ подтверждения.',SESSION_SAVE_FAILED:'Telegram принял вход, но сервер не смог сохранить сессию. Нажмите «Подтвердить» ещё раз — новый код не нужен.',SERVER_MISCONFIGURED:'Сервер TelegramCore настроен неверно (ключ Supabase). Подробности в логах Railway.',AUTH_BACKEND_UNAVAILABLE:'Supabase временно недоступен. Попробуйте ещё раз.',TELEGRAM_REQUEST_FAILED:'Не удалось связаться с Telegram. Попробуйте ещё раз.'};
   tcTelegramMessage(messages[err.message]||err.detail||err.message||'Не удалось выполнить действие',true);
  }finally{tcTelegramBusy=false;buttons.forEach(b=>b.disabled=false)}
