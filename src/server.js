@@ -499,7 +499,18 @@ app.post('/v1/telegram/auth/start', {config:{rateLimit:{max:6,timeWindow:'1 minu
   const client=newClient();
   try {
     await client.connect();
-    const sent=await client.sendCode({apiId,apiHash:TELEGRAM_API_HASH},normalized);
+    const sent=await client.invoke(new Api.auth.SendCode({
+      phoneNumber:normalized,
+      apiId,
+      apiHash:TELEGRAM_API_HASH,
+      settings:new Api.CodeSettings({})
+    }));
+    if(sent instanceof Api.auth.SentCodeSuccess){
+      const saved=await persistSession(user,client,normalized);
+      request.log.info('Telegram authorized the account immediately after sending the code');
+      return {status:'CONNECTED',...saved};
+    }
+    if(!sent?.phoneCodeHash) throw new Error('TELEGRAM_SEND_CODE_INVALID_RESPONSE');
     const tlName=value=>String(value?.className||value?.constructor?.className||value?.constructor?.name||'unknown');
     const deliveryType=tlName(sent?.type);
     const nextDeliveryType=sent?.nextType?tlName(sent.nextType):null;
