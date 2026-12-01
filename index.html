@@ -748,7 +748,7 @@ $('ssl').onclick=e=>{
   return}
  if(r.f)r.f()};
 const closeSS=()=>document.querySelectorAll('.ss').forEach(e=>e.classList.remove('on'));
-const TC_API=String(window.TELEGRAM_CORE_API_URL||'').replace(/\\/+$/,'');
+const TC_API=String(window.TELEGRAM_CORE_API_URL||'').replace(/\/+$/,'');
 async function tcRequest(path,method='GET',body){
  const auth=window.telegramCoreAuth;
  let token=auth?.session?.access_token||null;
