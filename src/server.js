@@ -659,9 +659,11 @@ app.get('/v1/telegram/auth/qr/status',{config:{rateLimit:{max:40,timeWindow:'1 m
       result=await item.client.invoke(new Api.auth.ImportLoginToken({token:result.token}));
     }
     const resultType=String(result?.className||result?.constructor?.name||'').toLowerCase().replace(/[^a-z]/g,'');
-    const isLoginSuccess=result instanceof Api.auth.LoginTokenSuccess || resultType.includes('logintokensuccess');
-    const hasAuthorization=result?.authorization instanceof Api.auth.Authorization || String(result?.authorization?.className||result?.authorization?.constructor?.name||'').toLowerCase().replace(/[^a-z]/g,'').includes('authorization');
-    if(isLoginSuccess&&hasAuthorization){
+    // GramJS versions may wrap the authorization payload differently. The
+    // LoginTokenSuccess constructor itself is Telegram's authoritative success;
+    // persistSession() independently verifies the signed-in account via getMe().
+    const isLoginSuccess=result instanceof Api.auth.LoginTokenSuccess || resultType.endsWith('logintokensuccess');
+    if(isLoginSuccess){
       item.stage='signed_in';
       item.expiresAt=Date.now()+PENDING_TTL;
       try{
@@ -690,7 +692,7 @@ app.get('/v1/telegram/auth/qr/status',{config:{rateLimit:{max:40,timeWindow:'1 m
         return {status:'QR_REFRESHED',qrUrl:item.qrUrl,expiresAt:item.qrExpiresAt};
       }catch(refreshErr){request.log.warn({code:errorCode(refreshErr)},'Telegram QR refresh failed');}
     }
-    request.log.warn({code},'Telegram QR login status failed');
+    request.log.warn({code,resultType:typeof result==='undefined'?'unavailable':String(result?.className||result?.constructor?.name||'unknown')},'Telegram QR login status failed');
     await dropPending(user.id);
     return reply.code(400).send({error:publicTelegramError(err)});
   }finally{
