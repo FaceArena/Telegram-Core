@@ -222,7 +222,7 @@ async function runGroq(messages, allowTelegramTools=false) {
 }
 app.post('/v1/ai/chat', {config:{rateLimit:{max:12,timeWindow:'1 minute'}}}, async(request,reply)=>{
   // AI chat is available to guests. A valid account is required only for Telegram tools.
-  const hasBearer=/^Bearer\\s+.+$/i.test(request.headers.authorization||'');
+  const hasBearer=/^Bearer\s+.+$/i.test(request.headers.authorization||'');
   const user=hasBearer?await requireUser(request,reply):null;
   if(hasBearer&&!user)return;
   if(!GROQ_API_KEY) return reply.code(503).send({error:'AI_PROVIDER_NOT_CONFIGURED'});
