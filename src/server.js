@@ -37,7 +37,7 @@ await app.register(cors, {
     if (!origin || origin === FRONTEND_ORIGIN || origin === 'https://telegram-core.pages.dev' || /^https:\/\/[a-z0-9-]+\.telegram-core\.pages\.dev$/.test(origin)) return cb(null,true);
     return cb(new Error('Origin not allowed'),false);
   },
-  methods: ['GET','POST','DELETE','OPTIONS'],
+  methods: ['GET','POST','PUT','PATCH','DELETE','OPTIONS'],
   allowedHeaders: ['Authorization','Content-Type']
 });
 await app.register(rateLimit, { max: 20, timeWindow: '1 minute' });
