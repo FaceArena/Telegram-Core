@@ -771,7 +771,11 @@ function renderSet(){
   <input id="tcTelegramPhone" class="tc-field" type="tel" inputmode="tel" autocomplete="tel" placeholder="+996 …" aria-label="Номер телефона">
   <button type="button" class="telegram-connect" data-tc-action="start">Получить код</button>
  </div>
- <div id="tcTelegramCodeWrap" hidden><input id="tcTelegramCode" class="tc-field" inputmode="numeric" autocomplete="one-time-code" placeholder="Код из Telegram" aria-label="Код подтверждения"><button type="button" class="telegram-connect" data-tc-action="verify">Подтвердить код</button></div>
+ <div id="tcTelegramCodeWrap" hidden>
+  <input id="tcTelegramCode" class="tc-field" inputmode="numeric" autocomplete="one-time-code" placeholder="Код подтверждения" aria-label="Код подтверждения">
+  <button type="button" class="telegram-connect" data-tc-action="verify">Подтвердить код</button>
+  <button type="button" class="tc-qr-cancel" data-tc-action="resend" id="tcTelegramResend" hidden>Попробовать другой способ</button>
+ </div>
  <div id="tcTelegramPasswordWrap" hidden><input id="tcTelegramPassword" class="tc-field" type="password" autocomplete="current-password" placeholder="Пароль двухэтапной аутентификации" aria-label="Пароль 2FA"><button type="button" class="telegram-connect" data-tc-action="password">Подтвердить пароль</button></div>
  <button type="button" class="tc-disconnect" data-tc-action="disconnect" hidden>Отключить аккаунт</button>
  <div class="tc-error" id="tcTelegramError" role="status" aria-live="polite"></div>
@@ -895,10 +899,23 @@ async function tcTelegramAction(action){
   }else if(action==='start'){
    const phone=$('tcTelegramPhone').value.trim();
    data=await tcRequest('/v1/telegram/auth/start','POST',{phone});
-   $('tcTelegramCodeWrap').hidden=false;$('tcTelegramCode').focus();
-   const method=data.deliveryType||'unknown';
-   const next=data.nextDeliveryType&&data.nextDeliveryType!=='unknown'?' Следующий доступный способ: '+data.nextDeliveryType+'.':'';
-   tcTelegramMessage((data.deliveryHint||'Telegram вернул ответ, но способ доставки не определён.')+' Тип: '+method+'.'+next+' Запрос действует 5 минут.');
+   if(data.connected){tcTelegramMessage('Аккаунт успешно подключён.');await tcTelegramRefresh();}
+   else{
+    $('tcTelegramCodeWrap').hidden=false;$('tcTelegramCode').focus();
+    const method=data.deliveryType||'unknown';
+    const next=data.nextDeliveryType&&data.nextDeliveryType!=='unknown'?' Следующий доступный способ: '+data.nextDeliveryType+'.':'';
+    $('tcTelegramResend').hidden=!data.nextDeliveryType;
+    if(data.nextDeliveryType)$('tcTelegramResend').textContent='Попробовать: '+data.nextDeliveryType;
+    tcTelegramMessage((data.deliveryHint||'Telegram вернул ответ, но способ доставки не определён.')+' Тип: '+method+'.'+next+' Запрос действует 5 минут.');
+   }
+  }else if(action==='resend'){
+   data=await tcRequest('/v1/telegram/auth/resend','POST',{});
+   if(data.connected){tcTelegramMessage('Аккаунт успешно подключён.');await tcTelegramRefresh();}
+   else{
+    $('tcTelegramResend').hidden=!data.nextDeliveryType;
+    if(data.nextDeliveryType)$('tcTelegramResend').textContent='Попробовать: '+data.nextDeliveryType;
+    tcTelegramMessage('Telegram переключил способ подтверждения: '+data.deliveryType+'.'+(data.nextDeliveryType?' Следующий вариант: '+data.nextDeliveryType+'.':''));
+   }
   }else if(action==='verify'){
    data=await tcRequest('/v1/telegram/auth/verify','POST',{code:$('tcTelegramCode').value.trim()});
    if(data.status==='PASSWORD_REQUIRED'){$('tcTelegramPasswordWrap').hidden=false;$('tcTelegramPassword').focus();tcTelegramMessage('Telegram запросил пароль двухэтапной аутентификации.')}
@@ -916,7 +933,7 @@ async function tcTelegramAction(action){
   }
  }catch(err){
   if(action==='qr-status'&&(['AUTH_EXPIRED','AUTH_TOKEN_EXPIRED'].includes(err.message)||([400,401,403,410].includes(err.status)))){tcTelegramStopQrPoll();$('tcQrCode').innerHTML='';tcQrLastUrl='';tcTelegramMessage('QR-вход остановлен: '+(err.detail||err.message||'создай новый QR-код'),true);return}
-  const messages={AUTH_REQUIRED:'Не удалось создать сессию TelegramCore. Проверь, включены ли анонимные входы в Supabase Auth.',INVALID_PHONE:'Проверь номер телефона и международный код.',AUTH_EXPIRED:'Время ожидания входа истекло. Запроси новый код.',PHONE_CODE_INVALID:'Неверный код подтверждения.',PHONE_CODE_EXPIRED:'Код подтверждения истёк.',SESSION_PASSWORD_NEEDED:'Нужен пароль двухэтапной аутентификации.',PASSWORD_HASH_INVALID:'Неверный пароль двухэтапной аутентификации.',INVALID_CODE:'Введите код из 4–8 цифр.',INVALID_PASSWORD:'Введите пароль двухэтапной аутентификации.',CODE_REQUIRED:'Сначала введите код подтверждения.',AUTH_IN_PROGRESS:'Предыдущий запрос ещё выполняется. Подождите несколько секунд.',PHONE_NUMBER_INVALID:'Telegram не принял номер телефона.',PHONE_NUMBER_FLOOD:'Слишком много попыток для этого номера. Попробуйте позже.',SESSION_SAVE_FAILED:'Telegram принял вход, но сервер не смог сохранить сессию. Нажмите «Подтвердить» ещё раз — новый код не нужен.',SERVER_MISCONFIGURED:'Сервер TelegramCore настроен неверно (ключ Supabase). Подробности в логах Railway.',AUTH_BACKEND_UNAVAILABLE:'Supabase временно недоступен. Попробуйте ещё раз.',TELEGRAM_REQUEST_FAILED:'Не удалось связаться с Telegram. Попробуйте ещё раз.'};
+  const messages={AUTH_REQUIRED:'Не удалось создать сессию TelegramCore. Проверь, включены ли анонимные входы в Supabase Auth.',INVALID_PHONE:'Проверь номер телефона и международный код.',AUTH_EXPIRED:'Время ожидания входа истекло. Запроси новый код.',PHONE_CODE_INVALID:'Неверный код подтверждения.',PHONE_CODE_EXPIRED:'Код подтверждения истёк.',SESSION_PASSWORD_NEEDED:'Нужен пароль двухэтапной аутентификации.',PASSWORD_HASH_INVALID:'Неверный пароль двухэтапной аутентификации.',INVALID_CODE:'Введите код из 4–8 цифр.',INVALID_PASSWORD:'Введите пароль двухэтапной аутентификации.',CODE_REQUIRED:'Сначала введите код подтверждения.',AUTH_IN_PROGRESS:'Предыдущий запрос ещё выполняется. Подождите несколько секунд.',PHONE_NUMBER_INVALID:'Telegram не принял номер телефона.',PHONE_NUMBER_FLOOD:'Слишком много попыток для этого номера. Попробуйте позже.',RESEND_NOT_READY:'Telegram пока не разрешил повторную отправку. Подождите указанное время.',NO_ALTERNATE_DELIVERY:'Telegram не предложил другой способ подтверждения.',SESSION_SAVE_FAILED:'Telegram принял вход, но сервер не смог сохранить сессию. Нажмите «Подтвердить» ещё раз — новый код не нужен.',SERVER_MISCONFIGURED:'Сервер TelegramCore настроен неверно (ключ Supabase). Подробности в логах Railway.',AUTH_BACKEND_UNAVAILABLE:'Supabase временно недоступен. Попробуйте ещё раз.',TELEGRAM_REQUEST_FAILED:'Не удалось связаться с Telegram. Попробуйте ещё раз.'};
   tcTelegramMessage(messages[err.message]||err.detail||err.message||'Не удалось выполнить действие',true);
  }finally{tcTelegramBusy=false;buttons.forEach(b=>b.disabled=false)}
 }
