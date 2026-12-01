@@ -916,7 +916,7 @@ async function tcBusinessRefresh(){
    $('bizEnabled').checked=!!data.assistantEnabled;
    $('bizMode').value=data.mode||'auto';$('bizInstructions').value=data.instructions||'';
   }
-  $('bizDrafts').innerHTML=(drafts.drafts||[]).length?(drafts.drafts||[]).map(d=>`<div class="biz-item"><div><b>${esc(d.draft_text)}</b><small>Чат ${esc(d.chat_id)} · ${new Date(d.created_at).toLocaleString()}</small></div><div class="biz-actions"><button class="primary" data-biz-draft="${esc(d.id)}" data-action="approve">Отправить</button><button data-biz-draft="${esc(d.id)}" data-action="reject">Отклонить</button></div></div>`).join(''):'<p class="biz-empty">Нет ожидающих черновиков.</p>';
+  $('bizDrafts').innerHTML=(drafts.drafts||[]).length?(drafts.drafts||[]).map(d=>`<div class="biz-item"><div><b>${esc(d.draft_text)}</b><small>Чат ${esc(d.chat_id)} · ${new Date(d.created_at).toLocaleString()}</small></div><div class="biz-actions">${$('bizMode').value==='draft'?'<button class="primary" data-biz-draft="'+esc(d.id)+'" data-action="copy">Копировать</button>':'<button class="primary" data-biz-draft="'+esc(d.id)+'" data-action="approve">Отправить</button>'}<button data-biz-draft="${esc(d.id)}" data-action="reject">Отклонить</button></div></div>`).join(''):'<p class="biz-empty">Нет ожидающих черновиков.</p>';
   $('bizChats').innerHTML=(chats.chats||[]).length?(chats.chats||[]).map(c=>`<button class="biz-item" data-biz-chat="${esc(c.chat_id)}"><span><b>${esc(c.last_message||'Сообщение')}</b><small>${esc(c.chat_id)} · ${Number(c.message_count)||0} сообщений</small></span><small>${c.last_at?new Date(c.last_at).toLocaleString():''}</small></button>`).join(''):'<p class="biz-empty">Пока нет сохранённых Business-диалогов. Они появятся после первого обработанного сообщения.</p>';
  }catch(err){status.textContent='Не удалось загрузить настройки Business';tcBusinessMessage(err.detail||err.message||'Ошибка загрузки',true);}
 }
@@ -930,6 +930,12 @@ async function tcBusinessSave(){
  finally{button.disabled=false;}
 }
 async function tcBusinessDraftAction(id,action){
+ if(action==='copy'){
+  const item=[...document.querySelectorAll('[data-biz-draft="'+CSS.escape(id)+'"]')].map(x=>x.closest('.biz-item')?.querySelector('b')?.textContent).find(Boolean)||'';
+  if(!item)throw new Error('Черновик не найден');
+  if(!navigator.clipboard?.writeText)throw new Error('Буфер обмена недоступен в этом браузере');
+  await navigator.clipboard.writeText(item);tcBusinessMessage('Черновик скопирован. Он не будет отправлен автоматически.');return;
+ }
  await tcRequest('/v1/telegram/business/drafts/'+encodeURIComponent(id)+'/action','POST',{action});
  tcBusinessMessage(action==='approve'?'Ответ отправлен.':'Черновик отклонён.');await tcBusinessRefresh();
 }
