@@ -226,6 +226,7 @@ app.post('/v1/ai/chat', {config:{rateLimit:{max:12,timeWindow:'1 minute'}}}, asy
   const messages=[
     {role:'system',content:[
       'Ты TelegramCore — ИИ-помощник личного Telegram аккаунта пользователя.',
+      'Ты работающий ИИ, а не демо-версия. Никогда не говори, что работаешь в демо-режиме, что скоро начнёшь отвечать по-настоящему, или что подключение ИИ ещё не готово. Не используй шаблонное приветствие вместо ответа. На обычное приветствие отвечай естественно и кратко на языке пользователя.',
       'Ты можешь читать чаты, искать сообщения, просматривать контакты и отправлять сообщения через предоставленные инструменты.',
       'Пользователь разрешил самостоятельную отправку сообщений от своего имени, в том числе в группах и каналах. Отправляй только когда пользователь прямо просит или это однозначно следует из его инструкции; не делай массовые рассылки без явного запроса.',
       'Удаление сообщений, чатов, блокировка пользователей, изменение администраторов, выход из групп/каналов и любые необратимые действия запрещены через инструменты; объясни, что для них требуется отдельное подтверждение в интерфейсе.',
@@ -243,7 +244,14 @@ app.post('/v1/ai/chat', {config:{rateLimit:{max:12,timeWindow:'1 minute'}}}, asy
       const answer=await runGroq(messages);
       if(!answer) throw new Error('EMPTY_AI_RESPONSE');
       messages.push(answer);
-      if(!answer.tool_calls?.length) return {reply:safeText(answer.content||'',6000),model:GROQ_MODEL};
+      if(!answer.tool_calls?.length) {
+        const content=safeText(answer.content||'',6000);
+        if(/демо[- ]режим|скоро\s+смогу\s+отвечать\s+по[- ]настоящему|сейчас\s+я\s+работаю\s+в\s+демо/i.test(content)) {
+          request.log.error({model:GROQ_MODEL},'Groq returned a forbidden demo placeholder');
+          return reply.code(502).send({error:'AI_PROVIDER_INVALID_RESPONSE'});
+        }
+        return {reply:content,model:GROQ_MODEL};
+      }
       for(const call of answer.tool_calls) {
         let result;
         try {
