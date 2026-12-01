@@ -772,13 +772,52 @@ app.delete('/v1/telegram/session', async(request,reply)=>{
   return {connected:false};
 });
 
-app.post('/v1/telegram/bot/pairing-code', { config: { rateLimit: { max: 3, timeWindow: '1 minute' } } }, async (request, reply) => {
-  const user = await requireUser(request, reply); if (!user) return;
+app.get('/v1/telegram/bot/login-config', { config: { rateLimit: { max: 12, timeWindow: '1 minute' } } }, async (request, reply) => {
+  const token = String(process.env.TELEGRAM_BOT_TOKEN || '').trim();
+  if (!token) return reply.code(503).send({ error: 'TELEGRAM_BOT_NOT_CONFIGURED' });
   try {
+    const response = await fetch('https://api.telegram.org/bot' + token + '/getMe', { signal: AbortSignal.timeout(10000) });
+    const data = await response.json().catch(() => null);
+    const username = String(data?.result?.username || '');
+    if (!response.ok || data?.ok !== true || !/^[A-Za-z0-9_]{5,32}$/.test(username)) {
+      return reply.code(503).send({ error: 'TELEGRAM_BOT_LOGIN_UNAVAILABLE' });
+    }
+    return { botUsername: username };
+  } catch {
+    return reply.code(503).send({ error: 'TELEGRAM_BOT_LOGIN_UNAVAILABLE' });
+  }
+});
+
+app.post('/v1/telegram/bot/pairing-code', { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (request, reply) => {
+  const user = await requireUser(request, reply); if (!user) return;
+  const auth = request.body?.telegramAuth;
+  const token = String(process.env.TELEGRAM_BOT_TOKEN || '').trim();
+  try {
+    if (!token || !auth || typeof auth !== 'object' || Array.isArray(auth)) {
+      return reply.code(401).send({ error: 'TELEGRAM_LOGIN_REQUIRED' });
+    }
+    const suppliedHash = String(auth.hash || '');
+    const authDate = Number(auth.auth_date);
+    const telegramUserId = String(auth.id || '');
+    if (!/^[0-9]{1,20}$/.test(telegramUserId) || !/^[a-f0-9]{64}$/i.test(suppliedHash) ||
+        !Number.isInteger(authDate) || authDate > Math.floor(Date.now() / 1000) + 60 ||
+        Math.floor(Date.now() / 1000) - authDate > 600) {
+      return reply.code(401).send({ error: 'TELEGRAM_LOGIN_EXPIRED_OR_INVALID' });
+    }
+    const checkString = Object.keys(auth).filter(key => key !== 'hash' && auth[key] !== undefined && auth[key] !== null)
+      .sort().map(key => key + '=' + String(auth[key])).join('\\n');
+    const secretKey = crypto.createHash('sha256').update(token).digest();
+    const expectedHash = crypto.createHmac('sha256', secretKey).update(checkString).digest();
+    const actualHash = Buffer.from(suppliedHash, 'hex');
+    if (actualHash.length !== expectedHash.length || !crypto.timingSafeEqual(actualHash, expectedHash)) {
+      return reply.code(401).send({ error: 'TELEGRAM_LOGIN_SIGNATURE_INVALID' });
+    }
     const code = String(crypto.randomInt(0, 100000000)).padStart(8, '0');
     const codeHash = crypto.createHash('sha256').update(code).digest('hex');
-    const expiresAt = await rpc('tc_bot_create_pairing_code', { p_user_id: user.id, p_code_hash: codeHash });
-    return { code, expiresAt, command: '/link ' + code };
+    const expiresAt = await rpc('tc_bot_create_pairing_code', {
+      p_user_id: user.id, p_code_hash: codeHash, p_telegram_user_id: telegramUserId
+    });
+    return { code, expiresAt, telegramUserId, command: '/link ' + code };
   } catch (error) {
     request.log.error({ code: String(error?.message || 'BOT_PAIRING_FAILED').slice(0, 100) }, 'Telegram bot pairing code generation failed');
     return reply.code(502).send({ error: 'BOT_PAIRING_FAILED' });
