@@ -7,7 +7,6 @@ export function registerBusinessSecretary(app, { rpc, runCloudflareAI, requireUs
   const secret = String(webhookSecret || '').trim();
   const webhookUrl = String(process.env.TELEGRAM_BUSINESS_WEBHOOK_URL || DEFAULT_WEBHOOK_URL).trim();
   const inFlight = new Set();
-  const chatLastReply = new Map();
 
   function secretMatches(value) {
     const a = Buffer.from(String(value || ''));
@@ -73,10 +72,6 @@ export function registerBusinessSecretary(app, { rpc, runCloudflareAI, requireUs
       const incomingText = String(message.text || message.caption || '').replace(/\u0000/g, '').trim().slice(0, 3500);
       if (!incomingText) return;
 
-      const rateKey = connectionId + ':' + chatId;
-      const last = chatLastReply.get(rateKey) || 0;
-      if (Date.now() - last < 2500) return;
-
       const previous = await rpc('tc_business_get_history', {
         p_connection_id: connectionId,
         p_chat_id: chatId
@@ -113,7 +108,6 @@ export function registerBusinessSecretary(app, { rpc, runCloudflareAI, requireUs
         disable_web_page_preview: true
       });
 
-      chatLastReply.set(rateKey, Date.now());
       await Promise.all([
         rpc('tc_business_add_message', {
           p_connection_id: connectionId,
