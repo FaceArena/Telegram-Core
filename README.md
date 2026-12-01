@@ -12,6 +12,10 @@ Required variables already prepared in Railway:
 - `TELEGRAM_API_HASH`
 - `TELEGRAM_SESSION_ENCRYPTION_KEY` (64 hex characters)
 
+`SUPABASE_SERVICE_ROLE_KEY` must be the project's secret/service_role key (JWT with `role: service_role`, or an `sb_secret_...` key) from the same project as `SUPABASE_URL`; the anon/publishable key makes the private RPCs fail with `service_role_required`. The server logs the key kind/role (never the key) on startup and refuses Telegram login when it is wrong.
+
+Apply `supabase/migrations/*.sql` to the Supabase project (SQL editor or `supabase db push`) to create `private.telegram_sessions` and the service-role-only RPCs.
+
 Also set `FRONTEND_ORIGIN=https://afcfb02c.telegram-core.pages.dev`.
 
 Expose the Railway service with a public HTTPS domain. Health check: `/health`.

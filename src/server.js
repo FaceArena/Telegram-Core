@@ -23,6 +23,11 @@ const apiId = Number(TELEGRAM_API_ID);
 if (!Number.isInteger(apiId) || apiId <= 0) throw new Error('TELEGRAM_API_ID must be a positive integer');
 
 const app = Fastify({ logger: true, bodyLimit: 128 * 1024 });
+// Browsers send Content-Type: application/json even on bodyless requests (DELETE /v1/telegram/session); accept an empty body.
+app.addContentTypeParser('application/json',{parseAs:'string'},(req,body,done)=>{
+  if(!body) return done(null,{});
+  try { done(null,JSON.parse(body)); } catch { const e=new Error('INVALID_JSON'); e.statusCode=400; done(e); }
+});
 const pending = new Map();
 const liveClients = new Map();
 const PENDING_TTL = 5 * 60 * 1000;
@@ -50,29 +55,71 @@ function decrypt(encryptedBase64, nonceBase64) {
   decipher.setAuthTag(packed.subarray(packed.length-16));
   return Buffer.concat([decipher.update(packed.subarray(0,-16)),decipher.final()]).toString('utf8');
 }
+function decodeJwtClaims(token) {
+  try {
+    const part=String(token).split('.')[1];
+    return part?JSON.parse(Buffer.from(part,'base64url').toString('utf8')):null;
+  } catch { return null; }
+}
+// Safe description of the configured Supabase credentials (never includes the key itself).
+function describeSupabaseConfig() {
+  const k=String(SUPABASE_SERVICE_ROLE_KEY||'').trim();
+  let host=null; try { host=new URL(SUPABASE_URL).host; } catch {}
+  const urlRef=host?host.split('.')[0]:null;
+  const claims=k.split('.').length===3?decodeJwtClaims(k):null;
+  const kind=claims?'jwt':k.startsWith('sb_secret_')?'sb_secret':k.startsWith('sb_publishable_')?'sb_publishable':'unknown';
+  return {host,urlRef,kind,role:claims?.role||null,keyRef:claims?.ref||null};
+}
+const SB=describeSupabaseConfig();
+const SB_KEY=String(SUPABASE_SERVICE_ROLE_KEY).trim();
+const SB_URL=String(SUPABASE_URL).trim().replace(/\/+$/,'');
+// Server key problems that make every private RPC fail with 403 service_role_required.
+function supabaseConfigProblem() {
+  if(SB.kind==='jwt'&&SB.role!=='service_role') return 'SUPABASE_SERVICE_ROLE_KEY is a JWT with role "'+SB.role+'", not service_role (an anon/authenticated key was configured)';
+  if(SB.kind==='sb_publishable') return 'SUPABASE_SERVICE_ROLE_KEY is a publishable key; a secret/service_role key is required';
+  if(SB.kind==='jwt'&&SB.keyRef&&SB.urlRef&&SB.keyRef!==SB.urlRef) return 'SUPABASE_SERVICE_ROLE_KEY belongs to project "'+SB.keyRef+'" but SUPABASE_URL points to "'+SB.urlRef+'"';
+  if(SB.kind==='unknown') return 'SUPABASE_SERVICE_ROLE_KEY has an unrecognised format';
+  return null;
+}
+class SupabaseError extends Error {
+  constructor(status, code, hint) { super('SUPABASE_'+(code||status)); this.name='SupabaseError'; this.supabaseStatus=status; this.supabaseCode=code||null; this.hint=hint||null; }
+}
 async function supabase(path, token, options={}) {
-  const response = await fetch(SUPABASE_URL + path, {
-    ...options,
-    headers: {
-      apikey: SUPABASE_SERVICE_ROLE_KEY,
-      Authorization: 'Bearer ' + SUPABASE_SERVICE_ROLE_KEY,
-      'Content-Type': 'application/json',
-      ...(options.headers||{})
-    }
-  });
-  const body = await response.text();
-  if (!response.ok) throw new Error('Supabase request failed ('+response.status+'): '+body.slice(0,300));
-  return body ? JSON.parse(body) : null;
+  // Legacy JWT keys go in both headers. New sb_secret_* keys are not JWTs and must only be sent as apikey.
+  const headers={ apikey:SB_KEY, 'Content-Type':'application/json', ...(options.headers||{}) };
+  if(SB.kind==='jwt') headers.Authorization='Bearer '+SB_KEY;
+  let response, body;
+  try {
+    response=await fetch(SB_URL+path,{...options,headers,signal:AbortSignal.timeout(15000)});
+    body=await response.text();
+  } catch(err) {
+    throw new SupabaseError(0,err?.name==='TimeoutError'?'TIMEOUT':'NETWORK');
+  }
+  if(!response.ok) {
+    let parsed=null; try { parsed=JSON.parse(body); } catch {}
+    const code=parsed?.message==='service_role_required'?'service_role_required':(parsed?.code||parsed?.error_code||null);
+    throw new SupabaseError(response.status,code,safeText(parsed?.message||parsed?.hint||'',200));
+  }
+  if(!body) return null;
+  try { return JSON.parse(body); } catch { throw new SupabaseError(response.status,'BAD_JSON'); }
 }
 async function requireUser(request, reply) {
   const auth = request.headers.authorization || '';
   const match = auth.match(/^Bearer\s+(.+)$/i);
   if (!match) { reply.code(401).send({error:'AUTH_REQUIRED'}); return null; }
-  const response = await fetch(SUPABASE_URL+'/auth/v1/user', {
-    headers: { apikey: SUPABASE_SERVICE_ROLE_KEY, Authorization: 'Bearer '+match[1] }
-  });
+  let response;
+  try {
+    response = await fetch(SB_URL+'/auth/v1/user', {
+      headers: { apikey: SB_KEY, Authorization: 'Bearer '+match[1] },
+      signal: AbortSignal.timeout(10000)
+    });
+  } catch(err) {
+    request.log.error({supabase:'auth/v1/user',reason:err?.name==='TimeoutError'?'TIMEOUT':'NETWORK'},'Supabase auth unreachable');
+    reply.code(503).send({error:'AUTH_BACKEND_UNAVAILABLE'}); return null;
+  }
+  if (response.status>=500) { request.log.error({supabase:'auth/v1/user',status:response.status},'Supabase auth error'); reply.code(503).send({error:'AUTH_BACKEND_UNAVAILABLE'}); return null; }
   if (!response.ok) { reply.code(401).send({error:'INVALID_SESSION'}); return null; }
-  const user = await response.json();
+  const user = await response.json().catch(()=>null);
   if (!user?.id) { reply.code(401).send({error:'INVALID_SESSION'}); return null; }
   return user;
 }
@@ -80,58 +127,99 @@ function rpc(name, body) {
   return supabase('/rest/v1/rpc/'+name,null,{method:'POST',body:JSON.stringify(body)});
 }
 function newClient(session='') {
-  return new TelegramClient(new StringSession(session),apiId,TELEGRAM_API_HASH,{
+  const client=new TelegramClient(new StringSession(session),apiId,TELEGRAM_API_HASH,{
     connectionRetries: 3,
     useWSS: false,
     deviceModel: 'TelegramCore',
     appVersion: '1.0.0',
     systemVersion: 'Web'
   });
+  client.setLogLevel('error');
+  return client;
+}
+// disconnect() leaves GramJS's update loop running forever (it only stops on destroy()),
+// which floods the logs with "TIMEOUT" errors and leaks a ping timer per discarded client.
+function disposeClient(client) {
+  if(!client) return Promise.resolve();
+  return client.destroy().catch(()=>{});
 }
 function errorCode(err) { return String(err?.errorMessage || err?.message || 'TELEGRAM_ERROR'); }
+// Only well-formed Telegram RPC error tokens (PHONE_CODE_INVALID, FLOOD_WAIT_30...) are shown to users.
+function publicTelegramError(err) {
+  const m=String(err?.errorMessage||'');
+  if(/^[A-Z0-9_]{3,64}$/.test(m)) return m;
+  if(err instanceof SupabaseError) return 'SESSION_SAVE_FAILED';
+  return 'TELEGRAM_REQUEST_FAILED';
+}
+const FATAL_SESSION_ERRORS=new Set(['AUTH_KEY_UNREGISTERED','SESSION_REVOKED','SESSION_EXPIRED','USER_DEACTIVATED','USER_DEACTIVATED_BAN','AUTH_KEY_DUPLICATED','AUTH_KEY_INVALID']);
+function supabaseLogFields(err) {
+  return {status:err.supabaseStatus,code:err.supabaseCode,hint:err.hint,keyKind:SB.kind,keyRole:SB.role,configProblem:supabaseConfigProblem()};
+}
+function dropPending(userId) {
+  const item=pending.get(userId);
+  pending.delete(userId);
+  return item?disposeClient(item.client):Promise.resolve();
+}
 function cleanPending(userId) {
   const item=pending.get(userId);
-  if (item && item.expiresAt < Date.now()) {
-    item.client.disconnect().catch(()=>{});
-    pending.delete(userId);
-  }
+  if (item && item.expiresAt < Date.now() && !item.busy) dropPending(userId);
 }
 async function persistSession(user, client, phone) {
   const me = await client.getMe();
   const session = client.session.save();
+  if(!session) throw new Error('EMPTY_SESSION');
   const sealed = encrypt(session);
+  const last4=phone.replace(/\D/g,'').slice(-4);
   await rpc('tc_save_telegram_session',{
     p_user_id:user.id,
     p_telegram_user_id: me.id?.toString() || null,
-    p_phone_last4: phone.replace(/\D/g,'').slice(-4),
+    p_phone_last4: last4,
     p_encrypted_session_base64:sealed.encrypted,
     p_nonce_base64:sealed.nonce,
     p_key_version:1
   });
+  // Never report success unless the stored session can be read back and decrypted.
+  const rows=await rpc('tc_get_telegram_session',{p_user_id:user.id});
+  const row=rows?.[0];
+  if(!row||row.connection_status!=='connected'||decrypt(row.encrypted_session_base64,row.nonce_base64)!==session) throw new Error('SESSION_VERIFY_FAILED');
   const previous=liveClients.get(user.id);
-  if(previous && previous!==client) await previous.disconnect().catch(()=>{});
+  if(previous && previous!==client) await disposeClient(previous);
   liveClients.set(user.id,client);
   pending.delete(user.id);
-  return { connected:true, telegramUser:{id:me.id?.toString(), username:me.username||null, firstName:me.firstName||null, phoneLast4:phone.replace(/\D/g,'').slice(-4)} };
+  return { connected:true, telegramUser:{id:me.id?.toString(), username:me.username||null, firstName:me.firstName||null, phoneLast4:last4} };
 }
-
+// Restores one live GramJS client per user; concurrent callers share the same connection attempt.
+const restoring=new Map();
+async function restoreClient(userId, row) {
+  const live=liveClients.get(userId);
+  if(live&&live.connected) return live;
+  if(live) { liveClients.delete(userId); await disposeClient(live); }
+  let p=restoring.get(userId);
+  if(!p) {
+    p=(async()=>{
+      const client=newClient(decrypt(row.encrypted_session_base64,row.nonce_base64));
+      try { await client.connect(); await client.getMe(); }
+      catch(err) { await disposeClient(client); throw err; }
+      liveClients.set(userId,client);
+      return client;
+    })().finally(()=>restoring.delete(userId));
+    restoring.set(userId,p);
+  }
+  return p;
+}
 
 const GROQ_API_KEY = (process.env.GROQ_API_KEY || '').trim();
 const GROQ_MODEL = (process.env.GROQ_MODEL || '').trim() || 'llama-3.3-70b-versatile';
 
 async function getTelegramClient(userId) {
-  let client=liveClients.get(userId);
-  if(client && client.connected) return client;
+  const live=liveClients.get(userId);
+  if(live && live.connected) return live;
   const rows=await rpc('tc_get_telegram_session',{p_user_id:userId});
   const row=rows?.[0];
   if(!row || row.connection_status!=='connected') {
     const err=new Error('TELEGRAM_NOT_CONNECTED'); err.statusCode=409; throw err;
   }
-  client=newClient(decrypt(row.encrypted_session_base64,row.nonce_base64));
-  await client.connect();
-  await client.getMe();
-  liveClients.set(userId,client);
-  return client;
+  return restoreClient(userId,row);
 }
 function isoDate(value) { const date=value instanceof Date?value:new Date(Number(value)*1000); return Number.isNaN(date.getTime())?null:date.toISOString(); }
 function safeText(value,max=4000) {
@@ -374,30 +462,40 @@ app.get('/v1/telegram/contacts',async(request,reply)=>{
 app.get('/health', async()=>({ok:true,service:'telegramcore-api',version:2}));
 app.get('/v1/telegram/status', async(request,reply)=>{
   const user=await requireUser(request,reply); if(!user)return;
+  let row;
   try {
-    const rows=await rpc('tc_get_telegram_session',{p_user_id:user.id});
-    const row=rows?.[0];
-    if(!row || row.connection_status!=='connected') return {connected:false};
-    let client=liveClients.get(user.id);
-    if(!client) {
-      client=newClient(decrypt(row.encrypted_session_base64,row.nonce_base64));
-      await client.connect();
-      await client.getMe();
-      liveClients.set(user.id,client);
-    }
+    row=(await rpc('tc_get_telegram_session',{p_user_id:user.id}))?.[0];
+  } catch(err) {
+    request.log.error(supabaseLogFields(err),'Telegram status: session lookup failed');
+    return reply.code(503).send({error:'SESSION_STORE_UNAVAILABLE'});
+  }
+  if(!row || row.connection_status!=='connected') return {connected:false};
+  try {
+    await restoreClient(user.id,row);
     return {connected:true,telegramUserId:String(row.telegram_user_id||''),phoneLast4:row.phone_last4||null};
   } catch(err) {
-    request.log.error(err);
-    await rpc('tc_set_telegram_status',{p_user_id:user.id,p_status:'error'}).catch(()=>{});
-    return {connected:false,error:'TELEGRAM_SESSION_INVALID'};
+    const code=errorCode(err);
+    if(FATAL_SESSION_ERRORS.has(code)||err?.message==='Unsupported state or unable to authenticate data') {
+      // The stored session is really dead (revoked / corrupt): mark it so the user can log in again.
+      request.log.warn({code},'Telegram stored session is no longer valid');
+      await rpc('tc_set_telegram_status',{p_user_id:user.id,p_status:'error'}).catch(()=>{});
+      return {connected:false,error:'TELEGRAM_SESSION_INVALID'};
+    }
+    // Transient problem (network, DC unreachable): keep the stored session untouched.
+    request.log.warn({code},'Telegram status: could not reach Telegram, keeping stored session');
+    return {connected:false,error:'TELEGRAM_UNREACHABLE'};
   }
 });
-app.post('/v1/telegram/auth/start', async(request,reply)=>{
+app.post('/v1/telegram/auth/start', {config:{rateLimit:{max:6,timeWindow:'1 minute'}}}, async(request,reply)=>{
   const user=await requireUser(request,reply); if(!user)return;
   const phone=String(request.body?.phone||'').trim();
   if(!/^\+?[1-9]\d{7,14}$/.test(phone.replace(/[\s()-]/g,''))) return reply.code(400).send({error:'INVALID_PHONE'});
   const normalized=phone.replace(/[\s()-]/g,'');
-  const old=pending.get(user.id); if(old) await old.client.disconnect().catch(()=>{});
+  const problem=supabaseConfigProblem();
+  if(problem) { request.log.error({problem},'Refusing Telegram login: Supabase server credentials are misconfigured'); return reply.code(503).send({error:'SERVER_MISCONFIGURED'}); }
+  const old=pending.get(user.id);
+  if(old?.busy) return reply.code(409).send({error:'AUTH_IN_PROGRESS'});
+  await dropPending(user.id);
   const client=newClient();
   try {
     await client.connect();
@@ -413,58 +511,84 @@ app.post('/v1/telegram/auth/start', async(request,reply)=>{
     };
     const deliveryHint=deliveryHints[deliveryType]||('Telegram принял запрос, тип доставки: '+deliveryType+'. Проверь Telegram на других авторизованных устройствах и доступные способы подтверждения.');
     request.log.info({deliveryType,hasNextType:!!sent?.nextType},'Telegram auth code delivery selected');
-    pending.set(user.id,{client,phone:normalized,phoneCodeHash:sent.phoneCodeHash,expiresAt:Date.now()+PENDING_TTL});
+    pending.set(user.id,{client,phone:normalized,phoneCodeHash:sent.phoneCodeHash,stage:'code',busy:false,expiresAt:Date.now()+PENDING_TTL});
     return {status:'CODE_SENT',deliveryType,deliveryHint,expiresIn:300};
   } catch(err) {
-    await client.disconnect().catch(()=>{});
-    request.log.warn({err:errorCode(err)},'Telegram send code failed');
-    return reply.code(400).send({error:errorCode(err)});
+    await disposeClient(client);
+    request.log.warn({code:errorCode(err)},'Telegram send code failed');
+    const code=publicTelegramError(err);
+    return reply.code(code==='TELEGRAM_REQUEST_FAILED'?502:400).send({error:code});
   }
 });
-app.post('/v1/telegram/auth/verify', async(request,reply)=>{
+// Shared by /auth/verify and /auth/password: runs `step` (the Telegram sign-in call) once, then saves the session.
+// If Telegram already accepted the login but saving failed, the signed-in client is kept so a retry only repeats the save.
+async function completeAuth(request, reply, user, step) {
+  cleanPending(user.id);
+  const item=pending.get(user.id);
+  if(!item) return reply.code(410).send({error:'AUTH_EXPIRED'});
+  if(item.busy) return reply.code(409).send({error:'AUTH_IN_PROGRESS'});
+  item.busy=true;
+  try {
+    if(item.stage!=='signed_in') {
+      try { await step(item); }
+      catch(err) {
+        const code=errorCode(err);
+        if(code.includes('SESSION_PASSWORD_NEEDED')) { item.stage='password'; request.log.info('Telegram 2FA password required'); return {status:'PASSWORD_REQUIRED'}; }
+        if(code==='PHONE_CODE_EXPIRED'||code==='PHONE_CODE_EMPTY') { request.log.info({code},'Telegram login code expired'); item.busy=false; await dropPending(user.id); return reply.code(410).send({error:'PHONE_CODE_EXPIRED'}); }
+        request.log.warn({code},'Telegram sign-in step failed');
+        return reply.code(400).send({error:publicTelegramError(err)});
+      }
+      item.stage='signed_in';
+      item.expiresAt=Date.now()+PENDING_TTL;
+    }
+    try {
+      const result=await persistSession(user,item.client,item.phone);
+      request.log.info('Telegram session saved and verified');
+      return result;
+    } catch(err) {
+      if(err instanceof SupabaseError) request.log.error(supabaseLogFields(err),'Saving Telegram session failed (Supabase)');
+      else request.log.error({code:errorCode(err)},'Saving Telegram session failed');
+      return reply.code(502).send({error:'SESSION_SAVE_FAILED',retry:true});
+    }
+  } finally {
+    item.busy=false;
+  }
+}
+app.post('/v1/telegram/auth/verify', {config:{rateLimit:{max:10,timeWindow:'1 minute'}}}, async(request,reply)=>{
   const user=await requireUser(request,reply); if(!user)return;
-  cleanPending(user.id);
-  const item=pending.get(user.id); if(!item)return reply.code(410).send({error:'AUTH_EXPIRED'});
   const code=String(request.body?.code||'').replace(/\s/g,'');
-  if(!/^\d{4,8}$/.test(code))return reply.code(400).send({error:'INVALID_CODE'});
-  try {
-    await item.client.invoke(new Api.auth.SignIn({phoneNumber:item.phone,phoneCodeHash:item.phoneCodeHash,phoneCode:code}));
-    const result=await persistSession(user,item.client,item.phone);
-    return result;
-  } catch(err) {
-    if(errorCode(err).includes('SESSION_PASSWORD_NEEDED')) return {status:'PASSWORD_REQUIRED'};
-    request.log.warn({err:errorCode(err)},'Telegram code verification failed');
-    return reply.code(400).send({error:errorCode(err)});
-  }
+  const item=pending.get(user.id);
+  // After a failed save the login is already accepted by Telegram, so no (single-use) code is needed again.
+  if(item?.stage!=='signed_in'&&!/^\d{4,8}$/.test(code)) return reply.code(400).send({error:'INVALID_CODE'});
+  return completeAuth(request,reply,user,it=>it.client.invoke(new Api.auth.SignIn({phoneNumber:it.phone,phoneCodeHash:it.phoneCodeHash,phoneCode:code})));
 });
-app.post('/v1/telegram/auth/password', async(request,reply)=>{
-  const user=await requireUser(request,reply);
-  if(!user)return;
-  cleanPending(user.id);
-  const item=pending.get(user.id); if(!item)return reply.code(410).send({error:'AUTH_EXPIRED'});
+app.post('/v1/telegram/auth/password', {config:{rateLimit:{max:10,timeWindow:'1 minute'}}}, async(request,reply)=>{
+  const user=await requireUser(request,reply); if(!user)return;
   const password=String(request.body?.password||'');
-  if(!password || password.length>256)return reply.code(400).send({error:'INVALID_PASSWORD'});
-  try {
-    await item.client.signInWithPassword({apiId,apiHash:TELEGRAM_API_HASH},{password:async()=>password,onError:async(err)=>{throw err;}});
-    return await persistSession(user,item.client,item.phone);
-  } catch(err) {
-    request.log.warn({err:errorCode(err)},'Telegram 2FA verification failed');
-    return reply.code(400).send({error:errorCode(err)});
-  }
+  const item=pending.get(user.id);
+  if(item?.stage!=='signed_in'&&(!password||password.length>256)) return reply.code(400).send({error:'INVALID_PASSWORD'});
+  if(item&&item.stage==='code') return reply.code(409).send({error:'CODE_REQUIRED'});
+  return completeAuth(request,reply,user,it=>it.client.signInWithPassword({apiId,apiHash:TELEGRAM_API_HASH},{password:async()=>password,onError:async(err)=>{throw err;}}));
 });
 app.delete('/v1/telegram/session', async(request,reply)=>{
   const user=await requireUser(request,reply); if(!user)return;
-  const pendingItem=pending.get(user.id);
-  if(pendingItem) { await pendingItem.client.disconnect().catch(()=>{}); pending.delete(user.id); }
+  await dropPending(user.id);
   const live=liveClients.get(user.id);
-  if(live) { await live.disconnect().catch(()=>{}); liveClients.delete(user.id); }
-  await rpc('tc_delete_telegram_session',{p_user_id:user.id});
+  liveClients.delete(user.id);
+  await disposeClient(live);
+  try { await rpc('tc_delete_telegram_session',{p_user_id:user.id}); }
+  catch(err) { request.log.error(supabaseLogFields(err),'Deleting Telegram session failed'); return reply.code(502).send({error:'SESSION_DELETE_FAILED'}); }
   return {connected:false};
 });
 
 const cleanup=setInterval(()=>{
-  for(const [id,item] of pending) if(item.expiresAt<Date.now()){item.client.disconnect().catch(()=>{});pending.delete(id);}
+  for(const [id,item] of pending) if(item.expiresAt<Date.now()&&!item.busy) dropPending(id);
 },30000);
 cleanup.unref();
-app.addHook('onClose',async()=>{clearInterval(cleanup);for(const c of [...pending.values(),...liveClients.values()])await c.disconnect?.().catch(()=>{});});
+app.addHook('onClose',async()=>{clearInterval(cleanup);for(const c of [...[...pending.values()].map(p=>p.client),...liveClients.values()])await disposeClient(c);});
+{
+  const problem=supabaseConfigProblem();
+  app.log.info({supabaseHost:SB.host,keyKind:SB.kind,keyRole:SB.role,keyProjectRef:SB.keyRef},'Supabase configuration');
+  if(problem) app.log.error({problem},'Supabase server credentials are misconfigured: private Telegram session RPCs will fail with 403 service_role_required');
+}
 await app.listen({port:Number(PORT),host:'0.0.0.0'});
