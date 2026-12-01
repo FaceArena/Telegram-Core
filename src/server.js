@@ -402,8 +402,19 @@ app.post('/v1/telegram/auth/start', async(request,reply)=>{
   try {
     await client.connect();
     const sent=await client.sendCode({apiId,apiHash:TELEGRAM_API_HASH},normalized);
+    const deliveryType=String(sent?.type?.className||sent?.type?.constructor?.name||'unknown');
+    const deliveryHints={
+      SentCodeTypeApp:'Telegram доставляет код в чат Telegram на одном из уже авторизованных устройств. Открой Telegram и проверь служебный чат Telegram.',
+      SentCodeTypeSms:'Telegram отправил код по SMS на указанный номер.',
+      SentCodeTypeCall:'Telegram отправит автоматический голосовой звонок с кодом.',
+      SentCodeTypeFlashCall:'Telegram использует входящий звонок: проверь номер звонящего согласно подсказке Telegram.',
+      SentCodeTypeMissedCall:'Telegram использует пропущенный звонок: проверь номер входящего вызова.',
+      SentCodeTypeEmailCode:'Telegram отправил код на привязанный адрес электронной почты.'
+    };
+    const deliveryHint=deliveryHints[deliveryType]||('Telegram принял запрос, тип доставки: '+deliveryType+'. Проверь Telegram на других авторизованных устройствах и доступные способы подтверждения.');
+    request.log.info({deliveryType,hasNextType:!!sent?.nextType},'Telegram auth code delivery selected');
     pending.set(user.id,{client,phone:normalized,phoneCodeHash:sent.phoneCodeHash,expiresAt:Date.now()+PENDING_TTL});
-    return {status:'CODE_SENT',expiresIn:300};
+    return {status:'CODE_SENT',deliveryType,deliveryHint,expiresIn:300};
   } catch(err) {
     await client.disconnect().catch(()=>{});
     request.log.warn({err:errorCode(err)},'Telegram send code failed');
