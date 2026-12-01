@@ -862,6 +862,7 @@ async function tcTelegramAction(action){
 }
 function openSet(gid){
  renderSet();$('ss').classList.add('on');$('ssl').scrollTop=0;
+ tcTelegramRefresh();
  if(gid)setTimeout(()=>{const el=$('ssl').querySelector('[data-gid="'+gid+'"]');if(el){const L=$('ssl');L.scrollTo({top:Math.max(0,el.getBoundingClientRect().top-L.getBoundingClientRect().top+L.scrollTop-6),behavior:'smooth'})}},380);
 }
 $('dSet').onclick=()=>openSet();
