@@ -916,7 +916,7 @@ async function tcBusinessRefresh(){
    tcRequest('/v1/telegram/business/drafts'),
    tcRequest('/v1/telegram/business/chats')
   ]);
-  if(!data.connected){status.textContent='Business ещё не связан с аккаунтом TelegramCore. Проверь QR-подключение личного Telegram и переподключи ассистента в Telegram.';$('bizEnabled').checked=false;$('bizEnabled').disabled=true;$('bizSave').disabled=true;}
+  if(!data.connected){status.textContent='Business ещё не связан. Сначала привяжи бота одноразовым кодом выше, затем добавь его в Telegram Business как ассистента.';$('bizEnabled').checked=false;$('bizEnabled').disabled=true;$('bizSave').disabled=true;}
   else{
    $('bizEnabled').disabled=false;$('bizSave').disabled=false;
    status.textContent=data.businessEnabled?(data.canReply?'Подключён · разрешены ответы':'Подключён, но Telegram не выдал право отвечать'):'Подключён, но Business выключен';
