@@ -197,12 +197,12 @@ export function registerBusinessSecretary(app, { rpc, runCloudflareAI, requireUs
     if (!text) return;
     const settings = await ownerSettings(telegramUserId);
     if (!settings) {
-      if (/^\\/(start|help|menu)(\\s|$)/i.test(text)) {
+      if (/^\/(start|help|menu)(\s|$)/i.test(text)) {
         await botApi('sendMessage', { chat_id: chatId, text: 'Этот Telegram-аккаунт ещё не связан с TelegramCore.\\n\\n1. Открой сайт TelegramCore и подключи личный Telegram через QR.\\n2. Добавь TelegramCore-бота в Telegram Business как ассистента.\\n3. Вернись сюда и нажми /start.' });
       }
       return;
     }
-    const command = text.split(/\\s+/)[0].toLowerCase().split('@')[0];
+    const command = text.split(/\s+/)[0].toLowerCase().split('@')[0];
     if (['/start','/menu','/help'].includes(command)) return sendControlMenu(chatId, settings);
     if (command === '/status') {
       return botApi('sendMessage', { chat_id: chatId, text: 'ИИ: ' + (settings.assistant_enabled === false ? 'выключен' : 'включён') + '\\nРежим: ' + settings.mode + '\\nBusiness: ' + (settings.is_enabled ? 'подключён' : 'отключён') + '\\nПраво отвечать: ' + (settings.can_reply ? 'есть' : 'нет') });
@@ -221,7 +221,7 @@ export function registerBusinessSecretary(app, { rpc, runCloudflareAI, requireUs
       ] } });
     }
     if (command === '/prompt') {
-      const instructions = text.replace(/^\\/prompt(?:@\\w+)?\\s*/i, '').trim();
+      const instructions = text.replace(/^\/prompt(?:@\w+)?\s*/i, '').trim();
       if (!instructions) return botApi('sendMessage', { chat_id: chatId, text: 'Отправь инструкции одной командой:\\n/prompt Отвечай кратко и вежливо. Не называй цены без подтверждения.' });
       await rpc('tc_business_update_settings', { p_user_id: settings.user_id, p_assistant_enabled: settings.assistant_enabled !== false, p_mode: settings.mode || 'auto', p_instructions: instructions.slice(0, 3000) });
       return botApi('sendMessage', { chat_id: chatId, text: '✅ Инструкции ассистента сохранены.' });
