@@ -750,11 +750,15 @@ const closeSS=()=>document.querySelectorAll('.ss').forEach(e=>e.classList.remove
 const TC_API=String(window.TELEGRAM_CORE_API_URL||'').replace(/\\/+$/,'');
 async function tcRequest(path,method='GET',body){
  const auth=window.telegramCoreAuth;
- const {data,error}=await auth.supabase.auth.getSession();
- if(error)throw error;
- const token=data.session?.access_token;
- if(!token)throw new Error('Сессия сайта не найдена. Войдите через TelegramCore заново.');
- const response=await fetch(TC_API+path,{method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
+ let token=auth?.session?.access_token||null;
+ if(auth?.supabase){
+  const {data,error}=await auth.supabase.auth.getSession();
+  if(error)throw error;
+  token=data.session?.access_token||null;
+ }
+ const headers={'Content-Type':'application/json'};
+ if(token)headers.Authorization='Bearer '+token;
+ const response=await fetch(TC_API+path,{method,headers,...(body?{body:JSON.stringify(body)}:{})});
  const result=await response.json().catch(()=>({}));
  if(!response.ok)throw new Error(result.error||'Ошибка сервера '+response.status);
  return result;
@@ -899,16 +903,7 @@ $('shareBtn').onclick=async()=>{
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeDlg();closeSS();closeDrawer();closeSheet();closeKb()}});
 </script>
 
-<div id="tc-auth-gate" role="dialog" aria-modal="true" aria-labelledby="tc-auth-title">
- <div class="tc-auth-card">
-  <div class="tc-auth-mark" aria-hidden="true"><svg width="29" height="29" viewBox="0 0 24 24" fill="none"><path d="M21.4 4.6 18.2 19c-.24 1.02-.86 1.27-1.74.79l-4.8-3.54-2.32 2.23c-.26.26-.48.48-.98.48l.35-4.9 8.92-8.06c.39-.35-.08-.55-.6-.2L6.01 12.9l-4.7-1.47c-1.02-.32-1.04-1.02.21-1.51L19.9 3.1c.86-.31 1.61.21 1.5 1.5Z" fill="currentColor"/></svg></div>
-  <h1 id="tc-auth-title">Вход в TelegramCore</h1>
-  <p class="tc-auth-sub">Войдите через Telegram. Аккаунт TelegramCore создастся автоматически при первом входе.</p>
-  <button id="tc-auth-login" type="button"><svg width="19" height="19" viewBox="0 0 24 24" fill="none"><path d="M21.4 4.6 18.2 19c-.24 1.02-.86 1.27-1.74.79l-4.8-3.54-2.32 2.23c-.26.26-.48.48-.98.48l.35-4.9 8.92-8.06c.39-.35-.08-.55-.6-.2L6.01 12.9l-4.7-1.47c-1.02-.32-1.04-1.02.21-1.51L19.9 3.1c.86-.31 1.61.21 1.5 1.5Z" fill="currentColor"/></svg> Продолжить через Telegram</button>
-  <p id="tc-auth-error" class="tc-auth-error" role="status"></p>
-  <p class="tc-auth-foot">Без почты и пароля</p>
- </div>
-</div>
+<div id="tc-auth-gate" hidden aria-hidden="true"></div>
 <script type="module" id="telegramcore-auth">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 const SUPABASE_URL='https://rlerfecncftpcztyljxq.supabase.co';
@@ -916,60 +911,21 @@ const SUPABASE_PUBLISHABLE_KEY='sb_publishable_OMOglgTF7qnaeWTspElpYA_FFK3zcvt';
 const supabase=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{
  auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce'}
 });
-const gate=document.getElementById('tc-auth-gate');
-const login=document.getElementById('tc-auth-login');
-const error=document.getElementById('tc-auth-error');
-let authResolved=false;
-function setAuthenticated(session){
- const ok=!!session?.user;
- authResolved=true;
- gate.hidden=ok;
- document.documentElement.classList.toggle('tc-authenticated',ok);
- document.body.style.overflow=ok?'':'hidden';
+function setSession(session){
  window.telegramCoreAuth={supabase,session:session||null,user:session?.user||null};
- login.disabled=false;
 }
-function showAuthError(message){
- error.textContent=message||'Не удалось завершить вход. Попробуйте ещё раз.';
- gate.hidden=false;
- login.disabled=false;
-}
-supabase.auth.onAuthStateChange((event,session)=>{
- if(session?.user){setAuthenticated(session);return}
- if(event==='SIGNED_OUT')setAuthenticated(null);
-});
-login.addEventListener('click',async()=>{
- login.disabled=true;error.textContent='Открываем Telegram…';
- try{
-  const {error:authError}=await supabase.auth.signInWithOAuth({
-   provider:'custom:telegram',
-   options:{redirectTo:window.location.origin+window.location.pathname,scopes:'openid profile'}
-  });
-  if(authError)throw authError;
- }catch(e){
-  showAuthError(e?.message||'Не удалось начать вход. Проверьте настройку Telegram в Supabase.');
- }
-});
+setSession(null);
+supabase.auth.onAuthStateChange((_event,session)=>setSession(session));
 (async()=>{
  try{
-  const params=new URLSearchParams(window.location.search);
-  const providerError=params.get('error_description')||params.get('error');
-  if(providerError){
-   history.replaceState({},document.title,window.location.pathname+window.location.hash);
-   throw new Error(providerError);
-  }
-  // Let supabase-js handle the PKCE callback and exchange the code
-  // using the verifier stored when sign-in was initiated.
   const {error:initError}=await supabase.auth.initialize();
   if(initError)throw initError;
-  const {data,error:sessionError}=await supabase.auth.getSession();
-  if(sessionError)throw sessionError;
-  if(new URLSearchParams(window.location.search).has('code')){
-   history.replaceState({},document.title,window.location.pathname+window.location.hash);
-  }
-  setAuthenticated(data.session);
- }catch(e){
-  showAuthError('Ошибка входа: '+(e?.message||'неизвестная ошибка'));
+  const {data,error}=await supabase.auth.getSession();
+  if(error)throw error;
+  setSession(data.session);
+ }catch(error){
+  console.warn('TelegramCore optional account session unavailable; continuing as guest.',error);
+  setSession(null);
  }
 })();
 </script>
