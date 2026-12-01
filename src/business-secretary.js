@@ -261,14 +261,19 @@ export function registerBusinessSecretary(app, { rpc, runCloudflareAI, requireUs
       return;
     }
     await botApi('answerCallbackQuery', { callback_query_id: callback.id });
-    const updatePrefs = async patch => rpc('tc_bot_update_preferences', {
-      p_user_id: settings.user_id,
-      p_assistant_enabled: patch.assistant_enabled ?? settings.assistant_enabled !== false,
-      p_instructions: patch.instructions ?? settings.instructions ?? '',
-      p_tone: patch.tone ?? settings.tone ?? 'natural',
-      p_response_length: patch.response_length ?? settings.response_length ?? 'balanced',
-      p_language: patch.language ?? settings.language ?? 'auto'
-    });
+    const updatePrefs = async patch => {
+      const enabled = patch.assistant_enabled ?? settings.assistant_enabled !== false;
+      const instructions = patch.instructions ?? settings.instructions ?? '';
+      const result = await rpc('tc_bot_update_preferences', {
+        p_user_id: settings.user_id, p_assistant_enabled: enabled, p_instructions: instructions,
+        p_tone: patch.tone ?? settings.tone ?? 'natural',
+        p_response_length: patch.response_length ?? settings.response_length ?? 'balanced',
+        p_language: patch.language ?? settings.language ?? 'auto'
+      });
+      await rpc('tc_business_update_settings', { p_user_id: settings.user_id, p_assistant_enabled: enabled,
+        p_mode: settings.mode || 'auto', p_instructions: instructions });
+      return result;
+    };
     if (data === 'tc:toggle') {
       await updatePrefs({ assistant_enabled: settings.assistant_enabled === false });
     } else if (data === 'tc:modes') {
@@ -300,7 +305,8 @@ export function registerBusinessSecretary(app, { rpc, runCloudflareAI, requireUs
       const language = data.slice(8); if (!['auto','ru','en'].includes(language)) return;
       await updatePrefs({ language });
     } else if (data === 'tc:prompt') {
-      return botApi('sendMessage', { chat_id: chatId, text: 'Отправь следующим сообщением новые инструкции для ИИ. Чтобы отменить, нажми /start.' });
+      awaitingInstructions.add(telegramUserId);
+      return botApi('sendMessage', { chat_id: chatId, text: 'Отправь следующим сообщением новые инструкции для ИИ. Они будут сохранены. Чтобы отменить, нажми /start.' });
     } else if (data === 'tc:limits') {
       const rows = await rpc('tc_bot_get_limits', { p_user_id: settings.user_id });
       const l = rows?.[0] || {};
