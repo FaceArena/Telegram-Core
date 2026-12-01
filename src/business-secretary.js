@@ -147,46 +147,67 @@ export function registerBusinessSecretary(app, { rpc, runCloudflareAI, requireUs
   }
 
   async function ownerSettings(telegramUserId) {
-    const rows = await rpc('tc_business_get_settings_by_telegram_id', { p_telegram_user_id: String(telegramUserId) });
-    return rows?.[0] || null;
+    const linked = await rpc('tc_bot_get_settings', { p_telegram_user_id: String(telegramUserId) });
+    const business = await rpc('tc_business_get_settings_by_telegram_id', { p_telegram_user_id: String(telegramUserId) });
+    if (business?.[0]) return { ...linked?.[0], ...business[0], user_id: business[0].user_id };
+    if (linked?.[0]) return { ...linked[0], is_enabled: false, can_reply: false, mode: 'auto' };
+    return null;
   }
 
-  function controlKeyboard(settings) {
+  function controlKeyboard(settings, limits = null) {
     const enabled = settings.assistant_enabled !== false;
     const mode = settings.mode || 'auto';
     const modeLabel = mode === 'auto' ? 'Автоответ' : mode === 'approval' ? 'Подтверждение' : 'Черновики';
-    return {
-      inline_keyboard: [
-        [{ text: enabled ? '🟢 ИИ включён · выключить' : '⚪ ИИ выключен · включить', callback_data: 'tc:toggle' }],
-        [{ text: '⚙️ Режим: ' + modeLabel, callback_data: 'tc:modes' }],
-        [{ text: '✍️ Изменить инструкции', callback_data: 'tc:prompt' }],
-        [{ text: '📊 Статус', callback_data: 'tc:status' }, { text: '📝 Черновики', callback_data: 'tc:drafts' }],
-        [{ text: '🔄 Обновить меню', callback_data: 'tc:menu' }]
-      ]
-    };
+    return { inline_keyboard: [
+      [{ text: enabled ? '🟢 ИИ включён · выключить' : '⚪ ИИ выключен · включить', callback_data: 'tc:toggle' }],
+      [{ text: '⚙️ Режим: ' + modeLabel, callback_data: 'tc:modes' }],
+      [{ text: '🎛 Стиль и язык', callback_data: 'tc:style' }],
+      [{ text: '📊 Лимиты и расход', callback_data: 'tc:limits' }],
+      [{ text: '✍️ Инструкции', callback_data: 'tc:prompt' }],
+      [{ text: '📝 Черновики', callback_data: 'tc:drafts' }, { text: '🔄 Обновить', callback_data: 'tc:menu' }]
+    ] };
   }
 
   async function sendControlMenu(chatId, settings, editMessageId = null) {
-    const status = settings.is_enabled && settings.can_reply ? 'Business подключён, ответы разрешены' :
-      settings.is_enabled ? 'Business подключён, но нет права отвечать' : 'Business-соединение выключено';
-    const text = '🤖 TelegramCore · Управление ИИ\\n\\n' +
-      'Ассистент: ' + (settings.assistant_enabled === false ? 'выключен' : 'включён') + '\\n' +
-      'Режим: ' + ({ auto: 'автоматические ответы', approval: 'подтверждение перед отправкой', draft: 'только черновики' }[settings.mode] || 'автоматические ответы') + '\\n' +
-      'Telegram Business: ' + status + '\\n\\n' +
-      'Выбери действие кнопками ниже. Команда /help покажет список команд.';
-    const markup = controlKeyboard(settings);
-    if (editMessageId) {
-      return botApi('editMessageText', { chat_id: chatId, message_id: editMessageId, text, reply_markup: markup });
-    }
+    const status = settings.is_enabled && settings.can_reply ? 'Business подключён · ответы разрешены' :
+      settings.is_enabled ? 'Business подключён · нет права отвечать' : 'Business не подключён (личный ИИ работает отдельно)';
+    const limits = await rpc('tc_bot_get_limits', { p_user_id: settings.user_id }).catch(() => []);
+    const l = limits?.[0];
+    const text = '🤖 TelegramCore\\n\\n' +
+      'ИИ: ' + (settings.assistant_enabled === false ? 'выключен' : 'включён') + '\\n' +
+      'Стиль: ' + ({ natural: 'естественный', formal: 'официальный', friendly: 'дружелюбный' }[settings.tone] || 'естественный') + '\\n' +
+      'Длина: ' + ({ short: 'коротко', balanced: 'сбалансированно', detailed: 'подробно' }[settings.response_length] || 'сбалансированно') + '\\n' +
+      'Business: ' + status + '\\n' +
+      (l ? 'Сегодня: ' + l.requests_used + '/' + l.daily_requests + ' запросов · ' + l.tokens_used + '/' + l.daily_tokens + ' токенов\\n' : '') +
+      '\\nНапиши сообщение сюда — ИИ ответит. Настройки открываются кнопками.';
+    const markup = controlKeyboard(settings, l);
+    if (editMessageId) return botApi('editMessageText', { chat_id: chatId, message_id: editMessageId, text, reply_markup: markup });
     return botApi('sendMessage', { chat_id: chatId, text, reply_markup: markup, disable_web_page_preview: true });
   }
 
-  async function sendOwnerHelp(chatId, telegramUserId) {
-    const settings = await ownerSettings(telegramUserId);
-    if (!settings) {
-      return botApi('sendMessage', { chat_id: chatId, text: 'Сначала подключи личный Telegram в TelegramCore через QR, затем добавь этого бота в Telegram Business. Управление доступно только связанному аккаунту.' });
+  async function sendAIReply(message, settings) {
+    if (settings.assistant_enabled === false) {
+      return botApi('sendMessage', { chat_id: message.chat.id, text: 'ИИ сейчас выключен. Включи его кнопкой в /start.' });
     }
-    return sendControlMenu(chatId, settings);
+    const prompt = [
+      'Ты TelegramCore — персональный ИИ-помощник. Отвечай на языке пользователя, если не задан другой язык.',
+      'Тон: ' + ({ natural: 'естественный', formal: 'официальный', friendly: 'дружелюбный' }[settings.tone] || 'естественный') + '.',
+      'Длина: ' + ({ short: 'короткий ответ', balanced: 'сбалансированный ответ', detailed: 'подробный ответ' }[settings.response_length] || 'сбалансированный ответ') + '.',
+      'Не утверждай, что совершил внешнее действие, если оно не было выполнено.',
+      settings.language === 'ru' ? 'Отвечай только на русском.' : settings.language === 'en' ? 'Answer only in English.' : '',
+      settings.instructions ? 'Инструкции владельца: ' + String(settings.instructions).slice(0, 3000) : ''
+    ].filter(Boolean).join('\\n');
+    const userText = String(message.text || '').trim().slice(0, 5000);
+    const estimatedTokens = Math.max(1, Math.ceil((prompt.length + userText.length) / 4));
+    const usage = await rpc('tc_bot_consume_ai_usage', { p_user_id: settings.user_id, p_tokens: estimatedTokens });
+    const meter = usage?.[0];
+    if (!meter?.allowed) {
+      return botApi('sendMessage', { chat_id: message.chat.id, text: 'Дневной лимит исчерпан. Запросы: ' + meter?.requests_used + '/' + meter?.daily_requests + ', токены: ' + meter?.tokens_used + '/' + meter?.daily_tokens + '. Измени лимиты в меню или дождись сброса.' });
+    }
+    const answer = await runCloudflareAI([{ role: 'system', content: prompt }, { role: 'user', content: userText }], false);
+    const result = String(answer?.content || '').trim().slice(0, 3900);
+    if (!result) throw new Error('BOT_AI_EMPTY_REPLY');
+    return botApi('sendMessage', { chat_id: message.chat.id, text: result, reply_parameters: { message_id: message.message_id }, disable_web_page_preview: true });
   }
 
   async function processControlMessage(message) {
@@ -195,38 +216,26 @@ export function registerBusinessSecretary(app, { rpc, runCloudflareAI, requireUs
     const telegramUserId = String(message.from?.id || '');
     const text = String(message.text || '').trim();
     if (!text) return;
-    const settings = await ownerSettings(telegramUserId);
-    if (!settings) {
-      if (/^\/(start|help|menu)(\s|$)/i.test(text)) {
-        await botApi('sendMessage', { chat_id: chatId, text: 'Этот Telegram-аккаунт ещё не связан с TelegramCore.\\n\\n1. Открой сайт TelegramCore и подключи личный Telegram через QR.\\n2. Добавь TelegramCore-бота в Telegram Business как ассистента.\\n3. Вернись сюда и нажми /start.' });
-      }
-      return;
-    }
-    const command = text.split(/\s+/)[0].toLowerCase().split('@')[0];
-    if (['/start','/menu','/help'].includes(command)) return sendControlMenu(chatId, settings);
-    if (command === '/status') {
-      return botApi('sendMessage', { chat_id: chatId, text: 'ИИ: ' + (settings.assistant_enabled === false ? 'выключен' : 'включён') + '\\nРежим: ' + settings.mode + '\\nBusiness: ' + (settings.is_enabled ? 'подключён' : 'отключён') + '\\nПраво отвечать: ' + (settings.can_reply ? 'есть' : 'нет') });
-    }
-    if (command === '/on' || command === '/off') {
-      await rpc('tc_business_update_settings', { p_user_id: settings.user_id, p_assistant_enabled: command === '/on', p_mode: settings.mode || 'auto', p_instructions: settings.instructions || '' });
+    const pair = text.match(/^\\/link\\s+([0-9]{8})$/i);
+    if (pair) {
+      const codeHash = crypto.createHash('sha256').update(pair[1]).digest('hex');
+      const claimed = await rpc('tc_bot_claim_pairing_code', { p_code_hash: codeHash, p_telegram_user_id: telegramUserId });
+      if (!claimed?.[0]) return botApi('sendMessage', { chat_id: chatId, text: 'Код недействителен или истёк. Создай новый код в личном кабинете TelegramCore.' });
       const fresh = await ownerSettings(telegramUserId);
       return sendControlMenu(chatId, fresh);
     }
-    if (command === '/mode') {
-      return botApi('sendMessage', { chat_id: chatId, text: 'Выбери режим работы ассистента:', reply_markup: { inline_keyboard: [
-        [{ text: '⚡ Автоматически отвечать', callback_data: 'tc:mode:auto' }],
-        [{ text: '🛡 Сначала подтверждать', callback_data: 'tc:mode:approval' }],
-        [{ text: '📝 Только черновики', callback_data: 'tc:mode:draft' }],
-        [{ text: '↩️ Назад', callback_data: 'tc:menu' }]
-      ] } });
+    const settings = await ownerSettings(telegramUserId);
+    if (!settings) {
+      if (/^\\/(start|help|menu)(\\s|$)/i.test(text)) {
+        await botApi('sendMessage', { chat_id: chatId, text: 'Чтобы привязать аккаунт без QR: открой TelegramCore → Настройки → Telegram-бот → Создать код привязки. Затем отправь сюда /link и 8 цифр из кабинета. Код действует 10 минут.' });
+      }
+      return;
     }
-    if (command === '/prompt') {
-      const instructions = text.replace(/^\/prompt(?:@\w+)?\s*/i, '').trim();
-      if (!instructions) return botApi('sendMessage', { chat_id: chatId, text: 'Отправь инструкции одной командой:\\n/prompt Отвечай кратко и вежливо. Не называй цены без подтверждения.' });
-      await rpc('tc_business_update_settings', { p_user_id: settings.user_id, p_assistant_enabled: settings.assistant_enabled !== false, p_mode: settings.mode || 'auto', p_instructions: instructions.slice(0, 3000) });
-      return botApi('sendMessage', { chat_id: chatId, text: '✅ Инструкции ассистента сохранены.' });
-    }
-    return botApi('sendMessage', { chat_id: chatId, text: 'Я управляю твоим ИИ-ассистентом. Открой /menu или используй /on, /off, /status, /mode, /prompt.' });
+    const command = text.split(/\\s+/)[0].toLowerCase().split('@')[0];
+    if (['/start','/menu','/help'].includes(command)) return sendControlMenu(chatId, settings);
+    if (command === '/link') return botApi('sendMessage', { chat_id: chatId, text: 'Создай новый одноразовый код привязки в личном кабинете TelegramCore.' });
+    if (command.startsWith('/')) return botApi('sendMessage', { chat_id: chatId, text: 'Все настройки доступны кнопками. Нажми /start.' });
+    return sendAIReply(message, settings);
   }
 
   async function processControlCallback(callback) {
@@ -236,32 +245,92 @@ export function registerBusinessSecretary(app, { rpc, runCloudflareAI, requireUs
     const data = String(callback.data || '');
     const settings = await ownerSettings(telegramUserId);
     if (!settings || String(callback.message?.chat?.type) !== 'private' || chatId !== telegramUserId) {
-      await botApi('answerCallbackQuery', { callback_query_id: callback.id, text: 'Нет доступа к управлению этим аккаунтом.', show_alert: true });
+      await botApi('answerCallbackQuery', { callback_query_id: callback.id, text: 'Нет доступа к управлению.', show_alert: true });
       return;
     }
     await botApi('answerCallbackQuery', { callback_query_id: callback.id });
+    const updatePrefs = async patch => rpc('tc_bot_update_preferences', {
+      p_user_id: settings.user_id,
+      p_assistant_enabled: patch.assistant_enabled ?? settings.assistant_enabled !== false,
+      p_instructions: patch.instructions ?? settings.instructions ?? '',
+      p_tone: patch.tone ?? settings.tone ?? 'natural',
+      p_response_length: patch.response_length ?? settings.response_length ?? 'balanced',
+      p_language: patch.language ?? settings.language ?? 'auto'
+    });
     if (data === 'tc:toggle') {
-      await rpc('tc_business_update_settings', { p_user_id: settings.user_id, p_assistant_enabled: settings.assistant_enabled === false, p_mode: settings.mode || 'auto', p_instructions: settings.instructions || '' });
-    } else if (data.startsWith('tc:mode:')) {
-      const mode = data.slice('tc:mode:'.length);
-      if (!['auto','approval','draft'].includes(mode)) return;
-      await rpc('tc_business_update_settings', { p_user_id: settings.user_id, p_assistant_enabled: settings.assistant_enabled !== false, p_mode: mode, p_instructions: settings.instructions || '' });
+      await updatePrefs({ assistant_enabled: settings.assistant_enabled === false });
     } else if (data === 'tc:modes') {
-      return botApi('editMessageText', { chat_id: chatId, message_id: messageId, text: 'Выбери режим работы ассистента:', reply_markup: { inline_keyboard: [
+      return botApi('editMessageText', { chat_id: chatId, message_id: messageId, text: 'Режим Business-ассистента:', reply_markup: { inline_keyboard: [
         [{ text: '⚡ Автоматически отвечать', callback_data: 'tc:mode:auto' }],
-        [{ text: '🛡 Сначала подтверждать', callback_data: 'tc:mode:approval' }],
+        [{ text: '🛡 Подтверждать перед отправкой', callback_data: 'tc:mode:approval' }],
         [{ text: '📝 Только черновики', callback_data: 'tc:mode:draft' }],
         [{ text: '↩️ Назад', callback_data: 'tc:menu' }]
       ] } });
+    } else if (data.startsWith('tc:mode:')) {
+      const mode = data.slice(8);
+      if (!['auto','approval','draft'].includes(mode)) return;
+      await rpc('tc_business_update_settings', { p_user_id: settings.user_id, p_assistant_enabled: settings.assistant_enabled !== false, p_mode: mode, p_instructions: settings.instructions || '' });
+    } else if (data === 'tc:style') {
+      return botApi('editMessageText', { chat_id: chatId, message_id: messageId, text: 'Настройки ответов ИИ:', reply_markup: { inline_keyboard: [
+        [{ text: 'Естественный тон', callback_data: 'tc:tone:natural' }, { text: 'Официальный', callback_data: 'tc:tone:formal' }],
+        [{ text: 'Дружелюбный', callback_data: 'tc:tone:friendly' }],
+        [{ text: 'Коротко', callback_data: 'tc:length:short' }, { text: 'Сбалансированно', callback_data: 'tc:length:balanced' }, { text: 'Подробно', callback_data: 'tc:length:detailed' }],
+        [{ text: 'Авто язык', callback_data: 'tc:lang:auto' }, { text: 'Русский', callback_data: 'tc:lang:ru' }, { text: 'English', callback_data: 'tc:lang:en' }],
+        [{ text: '↩️ Назад', callback_data: 'tc:menu' }]
+      ] } });
+    } else if (data.startsWith('tc:tone:')) {
+      const tone = data.slice(8); if (!['natural','formal','friendly'].includes(tone)) return;
+      await updatePrefs({ tone });
+    } else if (data.startsWith('tc:length:')) {
+      const response_length = data.slice(10); if (!['short','balanced','detailed'].includes(response_length)) return;
+      await updatePrefs({ response_length });
+    } else if (data.startsWith('tc:lang:')) {
+      const language = data.slice(8); if (!['auto','ru','en'].includes(language)) return;
+      await updatePrefs({ language });
     } else if (data === 'tc:prompt') {
-      return botApi('sendMessage', { chat_id: chatId, text: 'Отправь новые инструкции командой:\\n/prompt Текст инструкций\\n\\nНапример: Отвечай коротко, не обещай сроки и передавай сложные вопросы мне.' });
+      return botApi('sendMessage', { chat_id: chatId, text: 'Отправь следующим сообщением новые инструкции для ИИ. Чтобы отменить, нажми /start.' });
+    } else if (data === 'tc:limits') {
+      const rows = await rpc('tc_bot_get_limits', { p_user_id: settings.user_id });
+      const l = rows?.[0] || {};
+      return botApi('sendMessage', { chat_id: chatId, text: '📊 Лимиты на день\\nЗапросы: ' + l.requests_used + '/' + l.daily_requests + '\\nТокены: ' + l.tokens_used + '/' + l.daily_tokens, reply_markup: { inline_keyboard: [
+        [{ text: '50 запросов / 25k токенов', callback_data: 'tc:limit:50:25000' }],
+        [{ text: '100 запросов / 50k токенов', callback_data: 'tc:limit:100:50000' }],
+        [{ text: '250 запросов / 100k токенов', callback_data: 'tc:limit:250:100000' }],
+        [{ text: '500 запросов / 250k токенов', callback_data: 'tc:limit:500:250000' }],
+        [{ text: '↩️ Назад', callback_data: 'tc:menu' }]
+      ] } });
+    } else if (data.startsWith('tc:limit:')) {
+      const [, , requests, tokens] = data.split(':');
+      await rpc('tc_bot_set_limits', { p_user_id: settings.user_id, p_daily_requests: Number(requests), p_daily_tokens: Number(tokens) });
     } else if (data === 'tc:drafts') {
       const drafts = await rpc('tc_business_list_drafts', { p_user_id: settings.user_id }) || [];
-      const body = drafts.length ? drafts.slice(0, 10).map((d,i) => (i+1)+'. '+String(d.draft_text).slice(0,450)).join('\\n\\n') : 'Ожидающих черновиков нет.';
-      return botApi('sendMessage', { chat_id: chatId, text: '📝 Черновики\\n\\n'+body+'\\n\\nПодтверждать и отправлять черновики можно в панели TelegramCore на сайте.' });
-    } else if (data === 'tc:status') {
-      const fresh = await ownerSettings(telegramUserId);
-      return sendControlMenu(chatId, fresh, messageId);
+      if (!drafts.length) return botApi('sendMessage', { chat_id: chatId, text: 'Ожидающих черновиков нет.' });
+      for (const d of drafts.slice(0, 5)) {
+        await botApi('sendMessage', { chat_id: chatId, text: String(d.draft_text).slice(0, 3000), reply_markup: { inline_keyboard: [[
+          { text: '✅ Отправить', callback_data: 'tc:approve:' + d.id },
+          { text: '✖️ Отклонить', callback_data: 'tc:reject:' + d.id }
+        ]] } });
+      }
+      return;
+    } else if (data.startsWith('tc:approve:') || data.startsWith('tc:reject:')) {
+      const approve = data.startsWith('tc:approve:');
+      const draftId = data.slice(approve ? 11 : 10);
+      if (approve) {
+        const rows = await rpc('tc_business_claim_draft', { p_user_id: settings.user_id, p_draft_id: draftId });
+        const draft = rows?.[0];
+        if (!draft) return botApi('sendMessage', { chat_id: chatId, text: 'Черновик уже обработан или недоступен.' });
+        try {
+          await botApi('sendMessage', { business_connection_id: draft.connection_id, chat_id: draft.chat_id, text: draft.draft_text,
+            ...(draft.reply_to_message_id ? { reply_parameters: { message_id: draft.reply_to_message_id } } : {}) });
+          await rpc('tc_business_finish_draft', { p_user_id: settings.user_id, p_draft_id: draftId, p_status: 'sent' });
+        } catch (e) {
+          await rpc('tc_business_finish_draft', { p_user_id: settings.user_id, p_draft_id: draftId, p_status: 'pending' }).catch(() => {});
+          throw e;
+        }
+      } else {
+        await rpc('tc_business_finish_draft', { p_user_id: settings.user_id, p_draft_id: draftId, p_status: 'rejected' });
+      }
+      return botApi('sendMessage', { chat_id: chatId, text: approve ? '✅ Черновик отправлен.' : 'Черновик отклонён.' });
     }
     const fresh = await ownerSettings(telegramUserId);
     return sendControlMenu(chatId, fresh, messageId);
@@ -396,14 +465,7 @@ export function registerBusinessSecretary(app, { rpc, runCloudflareAI, requireUs
     // Validate the Bot API credential before changing webhook state. Never log the token.
     const bot = await botApi('getMe');
     await botApi('setMyCommands', { commands: [
-      { command: 'start', description: 'Открыть меню управления ИИ' },
-      { command: 'menu', description: 'Показать кнопки управления' },
-      { command: 'status', description: 'Статус ассистента' },
-      { command: 'on', description: 'Включить ИИ-ассистента' },
-      { command: 'off', description: 'Выключить ИИ-ассистента' },
-      { command: 'mode', description: 'Выбрать режим ответов' },
-      { command: 'prompt', description: 'Изменить инструкции ИИ' },
-      { command: 'help', description: 'Помощь по командам' }
+      { command: 'start', description: 'Открыть меню TelegramCore' }
     ] });
     const result = await botApi('setWebhook', {
       url: webhookUrl,
