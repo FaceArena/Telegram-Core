@@ -169,9 +169,20 @@ async function telegramTool(userId,name,args) {
   if(name==='search_messages') {
     const query=safeText(args.query,200).trim();
     if(query.length<2) throw new Error('SEARCH_QUERY_TOO_SHORT');
-    const entity=args.chat?await resolveTelegramEntity(client,args.chat):undefined;
-    const messages=await client.getMessages(entity||'me',{search:query,limit:Math.min(50,Math.max(1,Number(args.limit)||20))});
-    return messages.map(m=>({id:String(m.id),chatId:m.chatId?String(m.chatId):null,date:m.date?new Date(m.date*1000).toISOString():null,senderId:m.senderId?String(m.senderId):null,text:safeText(m.message||'',2000)}));
+    const limit=Math.min(50,Math.max(1,Number(args.limit)||20));
+    let sources=[];
+    if(args.chat) sources=[await resolveTelegramEntity(client,args.chat)];
+    else {
+      const dialogs=await client.getDialogs({limit:30});
+      sources=dialogs.map(d=>d.entity).filter(Boolean);
+    }
+    const found=[];
+    for(const entity of sources) {
+      if(found.length>=limit) break;
+      const batch=await client.getMessages(entity,{search:query,limit:Math.min(10,limit)});
+      for(const m of batch) if(m.message) found.push({id:String(m.id),chatId:m.chatId?String(m.chatId):null,date:m.date?new Date(m.date*1000).toISOString():null,senderId:m.senderId?String(m.senderId):null,text:safeText(m.message||'',2000)});
+    }
+    return found.sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))).slice(0,limit);
   }
   if(name==='send_message') {
     const chat=safeText(args.chat,128).trim();
