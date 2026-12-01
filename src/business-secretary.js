@@ -81,7 +81,7 @@ export function registerBusinessSecretary(app, { rpc, runCloudflareAI, requireUs
         p_connection_id: connectionId,
         p_chat_id: chatId
       });
-      const history = Array.isArray(previous) ? previous.slice(-12).reverse() : [];
+      const history = Array.isArray(previous) ? previous.slice(0, 12).reverse() : [];
       const messages = [
         {
           role: 'system',
@@ -114,20 +114,23 @@ export function registerBusinessSecretary(app, { rpc, runCloudflareAI, requireUs
       });
 
       chatLastReply.set(rateKey, Date.now());
-      await rpc('tc_business_add_message', {
-        p_connection_id: connectionId,
-        p_chat_id: chatId,
-        p_role: 'user',
-        p_message_text: incomingText
-      });
-      await rpc('tc_business_add_message', {
-        p_connection_id: connectionId,
-        p_chat_id: chatId,
-        p_role: 'assistant',
-        p_message_text: replyText
-      });
+      await Promise.all([
+        rpc('tc_business_add_message', {
+          p_connection_id: connectionId,
+          p_chat_id: chatId,
+          p_role: 'user',
+          p_message_text: incomingText
+        }),
+        rpc('tc_business_add_message', {
+          p_connection_id: connectionId,
+          p_chat_id: chatId,
+          p_role: 'assistant',
+          p_message_text: replyText
+        })
+      ]).catch(error => app.log.warn({ code: String(error?.message || 'DB_WRITE_FAILED').slice(0, 100) }, 'Business reply sent but conversation history could not be saved'));
     } catch (error) {
-      if (claimed) {
+      const permanentTelegramError = Number(error?.telegramStatus) >= 400 && Number(error?.telegramStatus) < 500 && Number(error?.telegramStatus) !== 429;
+      if (claimed && !permanentTelegramError) {
         await rpc('tc_business_release_update', { p_update_id: updateId }).catch(() => {});
       }
       throw error;
