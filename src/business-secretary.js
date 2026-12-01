@@ -395,6 +395,16 @@ export function registerBusinessSecretary(app, { rpc, runCloudflareAI, requireUs
     }
     // Validate the Bot API credential before changing webhook state. Never log the token.
     const bot = await botApi('getMe');
+    await botApi('setMyCommands', { commands: [
+      { command: 'start', description: 'Открыть меню управления ИИ' },
+      { command: 'menu', description: 'Показать кнопки управления' },
+      { command: 'status', description: 'Статус ассистента' },
+      { command: 'on', description: 'Включить ИИ-ассистента' },
+      { command: 'off', description: 'Выключить ИИ-ассистента' },
+      { command: 'mode', description: 'Выбрать режим ответов' },
+      { command: 'prompt', description: 'Изменить инструкции ИИ' },
+      { command: 'help', description: 'Помощь по командам' }
+    ] });
     const result = await botApi('setWebhook', {
       url: webhookUrl,
       secret_token: secret,
