@@ -536,8 +536,9 @@ async function reply(){
    AUTH_REQUIRED:'Войдите в аккаунт заново.',
    INVALID_SESSION:'Сессия истекла. Перезайдите в TelegramCore.'
   };
-  const text=messages[error.message]||('Не удалось получить ответ: '+error.message);
-  d.textContent=text;addLog('Ошибка ИИ: '+error.message);
+  const diagnostic=error.detail?('\\nПодробности: '+error.detail):'';
+  const text=(messages[error.message]||('Не удалось получить ответ: '+error.message))+diagnostic;
+  d.textContent=text;addLog('Ошибка ИИ: '+error.message+(error.detail?' — '+error.detail:''));
  }
 }
 function send(){
@@ -761,7 +762,12 @@ async function tcRequest(path,method='GET',body){
  if(token)headers.Authorization='Bearer '+token;
  const response=await fetch(TC_API+path,{method,headers,...(body?{body:JSON.stringify(body)}:{})});
  const result=await response.json().catch(()=>({}));
- if(!response.ok)throw new Error(result.error||'Ошибка сервера '+response.status);
+ if(!response.ok){
+  const error=new Error(result.error||'Ошибка сервера '+response.status);
+  error.detail=typeof result.detail==='string'?result.detail:'';
+  error.status=response.status;
+  throw error;
+ }
  return result;
 }
 async function tcRefresh(){
