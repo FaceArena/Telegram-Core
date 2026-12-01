@@ -29,7 +29,7 @@ const PENDING_TTL = 5 * 60 * 1000;
 
 await app.register(cors, {
   origin(origin, cb) {
-    if (!origin || origin === FRONTEND_ORIGIN || /^https:\/\/[a-z0-9-]+\.telegram-core\.pages\.dev$/.test(origin)) return cb(null,true);
+    if (!origin || origin === FRONTEND_ORIGIN || origin === 'https://telegram-core.pages.dev' || /^https:\/\/[a-z0-9-]+\.telegram-core\.pages\.dev$/.test(origin)) return cb(null,true);
     return cb(new Error('Origin not allowed'),false);
   },
   methods: ['GET','POST','DELETE','OPTIONS'],
