@@ -32,3 +32,18 @@ Sessions are encrypted using AES-256-GCM before storage. Only the service role c
 
 ## Important
 This service handles Telegram MTProto account authorization, not the Telegram website OAuth login. The pending login challenge is held in memory for five minutes; finish the code/2FA flow in the same running instance.
+
+
+## Telegram Business Secretary
+
+The API supports Telegram Business / Secretary Mode through the existing TelegramCore bot.
+
+Optional Railway variable:
+- `TELEGRAM_BOT_TOKEN` — token of the existing TelegramCore bot from @BotFather. Never commit it to GitHub or expose it in frontend code.
+
+When this variable is present, the server automatically configures the Telegram Bot API webhook at:
+`https://telegram-core-production.up.railway.app/v1/telegram/business/webhook`
+
+The webhook secret is derived server-side from the bot token unless `TELEGRAM_WEBHOOK_SECRET` is explicitly configured. The feature uses the existing Cloudflare Workers AI provider and only sends replies when Telegram grants the connected business account the `can_reply` right.
+
+The Telegram account must also be linked to the corresponding TelegramCore user through the app's existing QR/MTProto connection. The Business connection is stored separately from the personal MTProto session.
