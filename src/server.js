@@ -308,7 +308,6 @@ const TELEGRAM_AI_TOOLS = [
   {type:'function',function:{name:'send_message',description:'Send a Telegram message from the connected account. The account owner has explicitly enabled autonomous sending; send only when requested or clearly required by their instruction. Never send passwords, login codes or secrets.',parameters:{type:'object',properties:{chat:{type:'string'},message:{type:'string'}},required:['chat','message'],additionalProperties:false}}},
   {type:'function',function:{name:'list_contacts',description:'List Telegram contacts with limited identifying details.',parameters:{type:'object',properties:{},additionalProperties:false}}}
 ];
-const CLOUDFLARE_AI_URL = 'https://api.cloudflare.com/openai/v1/chat/completions';
 const CLOUDFLARE_TIMEOUT_MS = 30000;
 const TOOL_NAMES = new Set(TELEGRAM_AI_TOOLS.map(t=>t.function.name));
 function aiError(status, code, detail, extra={}) {
