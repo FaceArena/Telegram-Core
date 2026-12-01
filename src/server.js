@@ -567,7 +567,7 @@ app.post('/v1/telegram/auth/qr/start',{config:{rateLimit:{max:4,timeWindow:'1 mi
     return reply.code(code==='TELEGRAM_REQUEST_FAILED'?502:400).send({error:code});
   }
 });
-app.get('/v1/telegram/auth/qr/status',async(request,reply)=>{
+app.get('/v1/telegram/auth/qr/status',{config:{rateLimit:{max:40,timeWindow:'1 minute'}}},async(request,reply)=>{
   const user=await requireUser(request,reply);if(!user)return;
   cleanPending(user.id);
   const item=pending.get(user.id);
